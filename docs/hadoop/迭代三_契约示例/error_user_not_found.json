@@ -1,0 +1,12 @@
+{
+  "ok": false,
+  "interface_version": "1.0",
+  "error": {
+    "code": "USER_NOT_FOUND",
+    "message": "用户编号不在发布数据中：9999",
+    "details": {
+      "user_id": "9999"
+    },
+    "suggested_action": "核对用户编号，或调用 get_graph_evidence 查询候选用户"
+  }
+}

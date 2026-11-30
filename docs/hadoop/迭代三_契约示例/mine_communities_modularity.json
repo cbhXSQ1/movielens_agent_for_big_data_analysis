@@ -1,0 +1,201 @@
+{
+  "ok": true,
+  "interface_version": "1.0",
+  "result_id": "cm-lv-20261130-122000-a7b8",
+  "status": "succeeded",
+  "status_label": "成功",
+  "task_type": "graph_mining",
+  "graph_mining": {
+    "result_id": "cm-lv-20261130-122000-a7b8",
+    "algorithm": "louvain",
+    "algorithm_version": "louvain-v1",
+    "projection_version": "proj-mm-v1",
+    "data_version": "ml1m-clean-v1",
+    "communities": [
+      {
+        "community_id": 0,
+        "size": 2300,
+        "label": "动作/科幻偏好",
+        "top_genres": [
+          "Action",
+          "Sci-Fi",
+          "Adventure"
+        ],
+        "representative_movies": [
+          {
+            "movie_id": "260",
+            "title": "Star Wars: Episode IV",
+            "weighted_degree": 123.4
+          },
+          {
+            "movie_id": "1210",
+            "title": "Star Wars: Episode VI",
+            "weighted_degree": 118.2
+          }
+        ],
+        "genre_entropy": 0.31
+      },
+      {
+        "community_id": 1,
+        "size": 1222,
+        "label": "剧情/爱情偏好",
+        "top_genres": [
+          "Drama",
+          "Romance"
+        ],
+        "representative_movies": [
+          {
+            "movie_id": "318",
+            "title": "Shawshank Redemption, The",
+            "weighted_degree": 98.7
+          }
+        ],
+        "genre_entropy": 0.24
+      }
+    ],
+    "stats": {
+      "community_count": 2,
+      "projection_node_count": 3522,
+      "unassigned_movies": 173,
+      "zero_rows": 0,
+      "size_min": 1222,
+      "size_median": 1761.0,
+      "size_max": 2300,
+      "merged_small": 0,
+      "conductance_skipped": 0
+    },
+    "metrics": {
+      "modularity": 0.41,
+      "conductance_mean": 0.12,
+      "genre_entropy_mean": 0.275
+    },
+    "subgraph": {
+      "nodes": [
+        {
+          "community_id": 0,
+          "node_id": "m:260"
+        },
+        {
+          "community_id": 0,
+          "node_id": "m:1210"
+        },
+        {
+          "community_id": 1,
+          "node_id": "m:318"
+        }
+      ],
+      "edges": [
+        {
+          "weight": 0.42,
+          "source_node": "m:260",
+          "target_node": "m:1210"
+        },
+        {
+          "weight": 0.08,
+          "source_node": "m:260",
+          "target_node": "m:318"
+        }
+      ],
+      "node_count": 3,
+      "edge_count": 2,
+      "scope": "top",
+      "community_ids": [
+        0,
+        1
+      ]
+    },
+    "params": {
+      "resolution": 1.0,
+      "min_size": 2,
+      "kg_version": "kg-20261130-120000-a1b2"
+    },
+    "params_hash": "3c4d5e6f7a8b",
+    "assignments": [
+      {
+        "movie_id": "260",
+        "community_id": 0
+      },
+      {
+        "movie_id": "1210",
+        "community_id": 0
+      },
+      {
+        "movie_id": "318",
+        "community_id": 1
+      }
+    ],
+    "resource": {
+      "run_seconds": 4.2,
+      "peak_memory_mb": 320.0,
+      "resource_note": "由虚拟机 /proc 读取进程峰值内存"
+    },
+    "kg_version": "kg-20261130-120000-a1b2"
+  },
+  "params": {
+    "resolution": 1.0,
+    "min_size": 2,
+    "kg_version": "kg-20261130-120000-a1b2"
+  },
+  "artifacts": [
+    {
+      "id": "cm-lv-20261130-122000-a7b8:result.json",
+      "title": "社区分析结果",
+      "kind": "json",
+      "role": "result",
+      "path": "result.json",
+      "size": 4096,
+      "category": "result",
+      "scheme_name": null,
+      "source": "kg_result_file",
+      "kg_version": "kg-20261130-120000-a1b2",
+      "result_id": "cm-lv-20261130-122000-a7b8",
+      "task_id": null
+    },
+    {
+      "id": "cm-lv-20261130-122000-a7b8:communities.json",
+      "title": "社区归属",
+      "kind": "json",
+      "role": "communities",
+      "path": "communities.json",
+      "size": 12345,
+      "category": "result",
+      "scheme_name": null,
+      "source": "kg_result_file",
+      "kg_version": "kg-20261130-120000-a1b2",
+      "result_id": "cm-lv-20261130-122000-a7b8",
+      "task_id": null
+    },
+    {
+      "id": "cm-lv-20261130-122000-a7b8:subgraph.json",
+      "title": "代表性子图",
+      "kind": "json",
+      "role": "subgraph",
+      "path": "subgraph.json",
+      "size": 23456,
+      "category": "result",
+      "scheme_name": null,
+      "source": "kg_result_file",
+      "kg_version": "kg-20261130-120000-a1b2",
+      "result_id": "cm-lv-20261130-122000-a7b8",
+      "task_id": null
+    },
+    {
+      "id": "cm-lv-20261130-122000-a7b8:metrics.json",
+      "title": "社区指标",
+      "kind": "json",
+      "role": "metrics",
+      "path": "metrics.json",
+      "size": 1024,
+      "category": "result",
+      "scheme_name": null,
+      "source": "kg_result_file",
+      "kg_version": "kg-20261130-120000-a1b2",
+      "result_id": "cm-lv-20261130-122000-a7b8",
+      "task_id": null
+    }
+  ],
+  "time_boundaries": {
+    "T1": "2001-12-31T23:59:59Z",
+    "T2": "2002-06-30T23:59:59Z"
+  }
+}

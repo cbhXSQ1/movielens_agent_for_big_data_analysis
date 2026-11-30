@@ -1,0 +1,14 @@
+{
+  "ok": false,
+  "interface_version": "1.0",
+  "error": {
+    "code": "NOT_CONVERGED",
+    "message": "幂迭代达到最大轮数 300，残差 3.46e-12 高于容差 1e-12",
+    "details": {
+      "iterations": 300,
+      "residual": 3.46e-12,
+      "tolerance": 1e-12
+    },
+    "suggested_action": "放宽 tolerance 或增大 max_iter 后重试"
+  }
+}

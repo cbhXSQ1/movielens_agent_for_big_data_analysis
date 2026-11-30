@@ -1,0 +1,57 @@
+{
+  "ok": true,
+  "interface_version": "1.0",
+  "task_type": "kg_evidence",
+  "kg_evidence": {
+    "entity": {
+      "entity_type": "movie",
+      "entity_id": "260",
+      "node_id": "m:260",
+      "attributes": {
+        "title": "Star Wars: Episode IV - A New Hope (1977)",
+        "genres": [
+          "Action",
+          "Adventure",
+          "Sci-Fi"
+        ],
+        "train_rating_count": 2991,
+        "train_high_count": 2812,
+        "train_avg_rating": 4.4532
+      },
+      "source": "movies.dat:260",
+      "train_cutoff": "2001-12-31T23:59:59Z",
+      "kg_version": "kg-20261130-120000-a1b2",
+      "evidence_type": "raw_fact"
+    },
+    "edges": [
+      {
+        "type": "rated",
+        "direction": "in",
+        "source_node": "u:1",
+        "target_node": "m:260",
+        "weight": 2,
+        "rating": 5,
+        "ts": 978300760,
+        "is_high": true,
+        "in_projection": true,
+        "source": "ratings.dat:12345",
+        "kg_version": "kg-20261130-120000-a1b2"
+      },
+      {
+        "type": "belongs",
+        "direction": "out",
+        "source_node": "m:260",
+        "target_node": "g:Sci-Fi",
+        "weight": 0.333333,
+        "rating": null,
+        "ts": null,
+        "is_high": null,
+        "in_projection": true,
+        "source": "movies.dat:260",
+        "kg_version": "kg-20261130-120000-a1b2"
+      }
+    ],
+    "derived": null
+  },
+  "status": "succeeded"
+}

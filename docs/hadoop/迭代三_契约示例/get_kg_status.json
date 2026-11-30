@@ -1,0 +1,239 @@
+{
+  "ok": true,
+  "interface_version": "1.0",
+  "kg_status": {
+    "kg_version": "kg-20261130-120000-a1b2",
+    "ready": true,
+    "data_version": "ml1m-clean-v1",
+    "time_boundaries": {
+      "T1": "2001-12-31T23:59:59Z",
+      "T2": "2002-06-30T23:59:59Z"
+    },
+    "counts": {
+      "users": 6038,
+      "movies": 3695,
+      "genres": 18,
+      "rated_edges": 972815,
+      "high_rated_edges": 558472,
+      "belongs_edges": 6180,
+      "dangling_nodes": 33
+    },
+    "coverage": {
+      "users_total": 6040,
+      "users_with_ratings": 6038,
+      "movies_total": 3883,
+      "movies_with_ratings": 3695,
+      "zip_invalid_format": 0,
+      "users_without_training_ratings": 2,
+      "movies_without_training_ratings": 188,
+      "users_with_profiles": 6038,
+      "validation_ratings": 14551,
+      "test_ratings": 12843
+    },
+    "validation": {
+      "status": "passed",
+      "checks": [
+        {
+          "name": "entity_unique",
+          "status": "passed",
+          "expected": 0,
+          "actual": 0,
+          "detail": ""
+        },
+        {
+          "name": "endpoint_exists",
+          "status": "passed",
+          "expected": 0,
+          "actual": 0,
+          "detail": ""
+        },
+        {
+          "name": "time_boundary",
+          "status": "passed",
+          "expected": 0,
+          "actual": 0,
+          "detail": ""
+        },
+        {
+          "name": "version_consistency",
+          "status": "passed",
+          "expected": 0,
+          "actual": 0,
+          "detail": ""
+        },
+        {
+          "name": "count_integrity",
+          "status": "passed",
+          "expected": 0,
+          "actual": 0,
+          "detail": ""
+        },
+        {
+          "name": "graph_integrity",
+          "status": "passed",
+          "expected": "non_empty",
+          "actual": "non_empty",
+          "detail": ""
+        },
+        {
+          "name": "coverage_report",
+          "status": "passed",
+          "expected": "non_empty",
+          "actual": "non_empty",
+          "detail": ""
+        }
+      ],
+      "failed_checks": []
+    },
+    "dependencies": {
+      "clustering": {
+        "model_id": "ml-20261130-110000-aaaa",
+        "task_type": "clustering",
+        "algorithm": "kmeans",
+        "version_fingerprint": "c1a2b3d4e5f6",
+        "data_version": "ml1m-clean-v1"
+      },
+      "reduction": {
+        "model_id": "ml-20261130-111000-bbbb",
+        "task_type": "dimensionality_reduction",
+        "algorithm": "pca",
+        "version_fingerprint": "f6e5d4c3b2a1",
+        "data_version": "ml1m-clean-v1"
+      }
+    },
+    "projections": {
+      "proj-umg-v1": {
+        "status": "ready",
+        "kind": "cached",
+        "params": {
+          "relation_weight": 0.7,
+          "high_rating_threshold": 4
+        },
+        "cache_file": "projections/proj-umg-v1.npz",
+        "cache_sha256": "1a2b3c4d5e6f",
+        "node_count": 9751,
+        "edge_count": 1129304
+      },
+      "proj-mm-v1": {
+        "status": "ready",
+        "kind": "cached",
+        "params": {
+          "mm_top_k": 50,
+          "mm_min_similarity": 0.01,
+          "min_support": 0,
+          "high_rating_threshold": 4
+        },
+        "cache_file": "projections/proj-mm-v1.npz",
+        "cache_sha256": "6f5e4d3c2b1a",
+        "node_count": 3522,
+        "edge_count": 120000
+      },
+      "proj-um-v1": {
+        "status": "ready",
+        "kind": "logical",
+        "params": {},
+        "cache_file": null,
+        "cache_sha256": null,
+        "node_count": 3695,
+        "edge_count": 0
+      }
+    },
+    "manifest_hash": "9f2c1d7a4b8e0c3d",
+    "created_at": "2026-11-30T12:00:00Z",
+    "anomalies": {
+      "duplicate_entities": 0,
+      "missing_endpoints": 0,
+      "future_edges": 0,
+      "self_loops": 0,
+      "quarantined_edges": 0,
+      "nodes_without_edges": 33
+    },
+    "attribute_provenance": {
+      "gender": {
+        "method": "self_reported",
+        "source": "users.dat",
+        "column": 2
+      },
+      "age": {
+        "method": "self_reported",
+        "source": "users.dat",
+        "column": 3
+      },
+      "occupation": {
+        "method": "self_reported",
+        "source": "users.dat",
+        "column": 4
+      },
+      "zip": {
+        "method": "self_reported",
+        "source": "users.dat",
+        "column": 5
+      }
+    },
+    "limitation_note": "用户属性由用户自愿填写，页面按来源与填写方式展示"
+  },
+  "task_id": "kg-20261130-120000-a1b2",
+  "status": "succeeded",
+  "stage": "done",
+  "progress_percent": 100,
+  "estimated_seconds": 60,
+  "artifacts": [
+    {
+      "id": "kg-20261130-120000-a1b2:manifest.json",
+      "source": "kg_file",
+      "category": "graph",
+      "scheme_name": null,
+      "kg_version": "kg-20261130-120000-a1b2",
+      "result_id": null,
+      "task_id": "kg-20261130-120000-a1b2",
+      "path": "manifest.json",
+      "kind": "json",
+      "role": "manifest",
+      "title": "图谱清单",
+      "size": 4096
+    },
+    {
+      "id": "kg-20261130-120000-a1b2:checksums.sha256",
+      "source": "kg_file",
+      "category": "graph",
+      "scheme_name": null,
+      "kg_version": "kg-20261130-120000-a1b2",
+      "result_id": null,
+      "task_id": "kg-20261130-120000-a1b2",
+      "path": "checksums.sha256",
+      "kind": "sha256",
+      "role": "checksums",
+      "title": "校验和",
+      "size": 1024
+    },
+    {
+      "id": "kg-20261130-120000-a1b2:projections/proj-umg-v1.npz",
+      "source": "kg_file",
+      "category": "graph",
+      "scheme_name": null,
+      "kg_version": "kg-20261130-120000-a1b2",
+      "result_id": null,
+      "task_id": "kg-20261130-120000-a1b2",
+      "path": "projections/proj-umg-v1.npz",
+      "kind": "npz",
+      "role": "projection",
+      "title": "UMG 投影缓存",
+      "size": 1048576
+    },
+    {
+      "id": "kg-20261130-120000-a1b2:projections/proj-mm-v1.npz",
+      "source": "kg_file",
+      "category": "graph",
+      "scheme_name": null,
+      "kg_version": "kg-20261130-120000-a1b2",
+      "result_id": null,
+      "task_id": "kg-20261130-120000-a1b2",
+      "path": "projections/proj-mm-v1.npz",
+      "kind": "npz",
+      "role": "projection",
+      "title": "MM 投影缓存",
+      "size": 524288
+    }
+  ],
+  "task_type": "knowledge_graph"
+}

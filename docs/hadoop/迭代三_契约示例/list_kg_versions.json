@@ -1,0 +1,26 @@
+{
+  "ok": true,
+  "interface_version": "1.0",
+  "task_type": "kg_versions",
+  "kg_versions": {
+    "latest_ready": "kg-20261130-120000-a1b2",
+    "versions": [
+      {
+        "kg_version": "kg-20261130-120000-a1b2",
+        "data_version": "ml1m-clean-v1",
+        "status": "succeeded",
+        "ready": true,
+        "created_at": "2026-11-30T12:00:00Z",
+        "manifest_hash": "9f2c1d7a4b8e0c3d"
+      },
+      {
+        "kg_version": "kg-20261130-110000-ffff",
+        "data_version": "ml1m-clean-v1",
+        "status": "failed",
+        "ready": false,
+        "created_at": "2026-11-30T11:00:00Z",
+        "manifest_hash": null
+      }
+    ]
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "ok": false,
+  "interface_version": "1.0",
+  "error": {
+    "code": "GRAPH_NOT_READY",
+    "message": "当前没有可用的知识图谱：请先完成一次构图",
+    "details": {
+      "kg_version": null,
+      "available": []
+    },
+    "suggested_action": "调用 build_knowledge_graph 完成构图后重试"
+  }
+}

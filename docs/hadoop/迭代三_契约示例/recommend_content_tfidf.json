@@ -1,0 +1,348 @@
+{
+  "ok": true,
+  "interface_version": "1.0",
+  "task_type": "recommendation",
+  "recommendation": {
+    "result_id": "rec-ct-20261130-121000-c3d4",
+    "user_id": "1",
+    "algorithm": "content_tfidf",
+    "algorithm_version": "content-tfidf-v1",
+    "projection_version": "proj-um-v1",
+    "data_version": "ml1m-clean-v1",
+    "profile": {
+      "terms": [
+        {
+          "term": "sci-fi",
+          "weight": 0.42
+        },
+        {
+          "term": "alien",
+          "weight": 0.18
+        },
+        {
+          "term": "space",
+          "weight": 0.11
+        }
+      ],
+      "source_movie_count": 37
+    },
+    "items": [
+      {
+        "rank": 1,
+        "movie_id": "1210",
+        "title": "Star Wars: Episode VI - Return of the Jedi (1983)",
+        "genres": [
+          "Action",
+          "Adventure",
+          "Sci-Fi"
+        ],
+        "score": 0.83,
+        "score_type": "tfidf_cosine",
+        "evidence": {
+          "shared_terms": [
+            {
+              "term": "sci-fi",
+              "user_weight": 0.42,
+              "item_weight": 0.31
+            }
+          ],
+          "source_movies": [
+            {
+              "movie_id": "260",
+              "rating": 5,
+              "contribution": 0.12
+            }
+          ],
+          "paths": [
+            {
+              "path_id": "content:1210:260:Sci-Fi",
+              "nodes": [
+                {
+                  "node_id": "u:1",
+                  "entity_type": "user",
+                  "entity_id": "1",
+                  "label": "用户 1"
+                },
+                {
+                  "node_id": "m:260",
+                  "entity_type": "movie",
+                  "entity_id": "260",
+                  "label": "Star Wars: Episode IV"
+                },
+                {
+                  "node_id": "g:Sci-Fi",
+                  "entity_type": "genre",
+                  "entity_id": "Sci-Fi",
+                  "label": "Sci-Fi"
+                },
+                {
+                  "node_id": "m:1210",
+                  "entity_type": "movie",
+                  "entity_id": "1210",
+                  "label": "Star Wars: Episode VI"
+                }
+              ],
+              "edges": [
+                {
+                  "type": "rated",
+                  "weight": 2,
+                  "rating": 5,
+                  "ts": 978300760,
+                  "derived": false,
+                  "source_node": "u:1",
+                  "target_node": "m:260"
+                },
+                {
+                  "type": "belongs",
+                  "weight": 0.333333,
+                  "rating": null,
+                  "ts": null,
+                  "derived": false,
+                  "source_node": "m:260",
+                  "target_node": "g:Sci-Fi"
+                },
+                {
+                  "type": "belongs",
+                  "weight": 0.333333,
+                  "rating": null,
+                  "ts": null,
+                  "derived": false,
+                  "source_node": "m:1210",
+                  "target_node": "g:Sci-Fi"
+                }
+              ],
+              "note": "用户给来源电影打过高分，两部电影同属 Sci-Fi",
+              "path_type": "content_genre",
+              "contribution": 0.12
+            }
+          ]
+        }
+      },
+      {
+        "rank": 2,
+        "movie_id": "1196",
+        "title": "Empire Strikes Back, The (1980)",
+        "genres": [
+          "Action",
+          "Adventure",
+          "Drama",
+          "Sci-Fi",
+          "War"
+        ],
+        "score": 0.79,
+        "score_type": "tfidf_cosine",
+        "evidence": {
+          "shared_terms": [
+            {
+              "term": "sci-fi",
+              "user_weight": 0.42,
+              "item_weight": 0.28
+            }
+          ],
+          "source_movies": [
+            {
+              "movie_id": "260",
+              "rating": 5,
+              "contribution": 0.11
+            }
+          ],
+          "paths": [
+            {
+              "path_id": "content:1196:260:Sci-Fi",
+              "nodes": [
+                {
+                  "node_id": "u:1",
+                  "entity_type": "user",
+                  "entity_id": "1",
+                  "label": "用户 1"
+                },
+                {
+                  "node_id": "m:260",
+                  "entity_type": "movie",
+                  "entity_id": "260",
+                  "label": "Star Wars: Episode IV"
+                },
+                {
+                  "node_id": "g:Sci-Fi",
+                  "entity_type": "genre",
+                  "entity_id": "Sci-Fi",
+                  "label": "Sci-Fi"
+                },
+                {
+                  "node_id": "m:1196",
+                  "entity_type": "movie",
+                  "entity_id": "1196",
+                  "label": "Empire Strikes Back, The"
+                }
+              ],
+              "edges": [
+                {
+                  "type": "rated",
+                  "weight": 2,
+                  "rating": 5,
+                  "ts": 978300760,
+                  "derived": false,
+                  "source_node": "u:1",
+                  "target_node": "m:260"
+                },
+                {
+                  "type": "belongs",
+                  "weight": 0.333333,
+                  "rating": null,
+                  "ts": null,
+                  "derived": false,
+                  "source_node": "m:260",
+                  "target_node": "g:Sci-Fi"
+                },
+                {
+                  "type": "belongs",
+                  "weight": 0.333333,
+                  "rating": null,
+                  "ts": null,
+                  "derived": false,
+                  "source_node": "m:1196",
+                  "target_node": "g:Sci-Fi"
+                }
+              ],
+              "note": "用户给来源电影打过高分，两部电影同属 Sci-Fi",
+              "path_type": "content_genre",
+              "contribution": 0.12
+            },
+            {
+              "path_id": "content:1196:260:Adventure",
+              "nodes": [
+                {
+                  "node_id": "u:1",
+                  "entity_type": "user",
+                  "entity_id": "1",
+                  "label": "用户 1"
+                },
+                {
+                  "node_id": "m:260",
+                  "entity_type": "movie",
+                  "entity_id": "260",
+                  "label": "Star Wars: Episode IV"
+                },
+                {
+                  "node_id": "g:Adventure",
+                  "entity_type": "genre",
+                  "entity_id": "Adventure",
+                  "label": "Adventure"
+                },
+                {
+                  "node_id": "m:1196",
+                  "entity_type": "movie",
+                  "entity_id": "1196",
+                  "label": "Empire Strikes Back, The"
+                }
+              ],
+              "edges": [
+                {
+                  "type": "rated",
+                  "weight": 2,
+                  "rating": 5,
+                  "ts": 978300760,
+                  "derived": false,
+                  "source_node": "u:1",
+                  "target_node": "m:260"
+                },
+                {
+                  "type": "belongs",
+                  "weight": 0.333333,
+                  "rating": null,
+                  "ts": null,
+                  "derived": false,
+                  "source_node": "m:260",
+                  "target_node": "g:Adventure"
+                },
+                {
+                  "type": "belongs",
+                  "weight": 0.333333,
+                  "rating": null,
+                  "ts": null,
+                  "derived": false,
+                  "source_node": "m:1196",
+                  "target_node": "g:Adventure"
+                }
+              ],
+              "note": "用户给来源电影打过高分，两部电影同属 Adventure",
+              "path_type": "content_genre",
+              "contribution": 0.12
+            }
+          ]
+        }
+      }
+    ],
+    "metrics": {
+      "candidate_count": 1204,
+      "genre_entropy": 0.71,
+      "mean_score": 0.81,
+      "novelty_bits": 8.6
+    },
+    "evaluation": {
+      "window": {
+        "start": "2002-01-01T00:00:00Z",
+        "end": "2002-06-30T23:59:59Z"
+      },
+      "k": 2,
+      "events": 3,
+      "recall_at_k": 0.3333,
+      "ndcg_at_k": 0.412,
+      "mrr_at_k": 0.25,
+      "note": "该用户验证期高分事件 3 条；指标按训练期候选集排序计算",
+      "excluded_events": 0
+    },
+    "params": {
+      "top_n": 2,
+      "exclude_movie_ids": [],
+      "kg_version": "kg-20261130-120000-a1b2"
+    },
+    "params_hash": "7a1b2c3d4e5f",
+    "resource": {
+      "run_seconds": 0.8,
+      "peak_memory_mb": 180.0,
+      "resource_note": "由虚拟机 /proc 读取进程峰值内存"
+    },
+    "kg_version": "kg-20261130-120000-a1b2",
+    "recommended_count": 2
+  },
+  "params": {
+    "top_n": 2,
+    "kg_version": "kg-20261130-120000-a1b2"
+  },
+  "time_boundaries": {
+    "T1": "2001-12-31T23:59:59Z",
+    "T2": "2002-06-30T23:59:59Z"
+  },
+  "artifacts": [
+    {
+      "id": "rec-ct-20261130-121000-c3d4:result.json",
+      "title": "推荐结果",
+      "kind": "json",
+      "role": "result",
+      "path": "result.json",
+      "size": 2048,
+      "category": "result",
+      "scheme_name": null,
+      "source": "kg_result_file",
+      "kg_version": "kg-20261130-120000-a1b2",
+      "result_id": "rec-ct-20261130-121000-c3d4",
+      "task_id": null
+    },
+    {
+      "id": "rec-ct-20261130-121000-c3d4:ranking.csv",
+      "title": "推荐排序",
+      "kind": "csv",
+      "role": "ranking",
+      "path": "ranking.csv",
+      "size": 512,
+      "category": "result",
+      "scheme_name": null,
+      "source": "kg_result_file",
+      "kg_version": "kg-20261130-120000-a1b2",
+      "result_id": "rec-ct-20261130-121000-c3d4",
+      "task_id": null
+    }
+  ],
+  "status": "succeeded"
+}

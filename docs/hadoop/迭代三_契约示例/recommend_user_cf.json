@@ -1,0 +1,280 @@
+{
+  "ok": true,
+  "interface_version": "1.0",
+  "task_type": "recommendation",
+  "recommendation": {
+    "result_id": "rec-uc-20261130-121500-e5f6",
+    "user_id": "1",
+    "algorithm": "user_cf",
+    "algorithm_version": "user-cf-v1",
+    "projection_version": "proj-um-v1",
+    "data_version": "ml1m-clean-v1",
+    "neighbors": [
+      {
+        "user_id": "2",
+        "similarity": 0.71,
+        "common_items": 42
+      },
+      {
+        "user_id": "3",
+        "similarity": 0.64,
+        "common_items": 37
+      }
+    ],
+    "items": [
+      {
+        "rank": 1,
+        "movie_id": "1210",
+        "title": "Star Wars: Episode VI - Return of the Jedi (1983)",
+        "genres": [
+          "Action",
+          "Adventure",
+          "Sci-Fi"
+        ],
+        "predicted_rating": 4.62,
+        "score": 4.62,
+        "score_type": "predicted_rating",
+        "baseline": 4.1,
+        "neighbor_contribution": 0.52,
+        "evidence": {
+          "neighbors": [
+            {
+              "user_id": "2",
+              "similarity": 0.71,
+              "rating": 5
+            }
+          ],
+          "common_items": 42,
+          "paths": [
+            {
+              "path_id": "user_cf:1210:2:260",
+              "nodes": [
+                {
+                  "node_id": "u:1",
+                  "entity_type": "user",
+                  "entity_id": "1",
+                  "label": "用户 1"
+                },
+                {
+                  "node_id": "m:260",
+                  "entity_type": "movie",
+                  "entity_id": "260",
+                  "label": "Star Wars: Episode IV"
+                },
+                {
+                  "node_id": "u:2",
+                  "entity_type": "user",
+                  "entity_id": "2",
+                  "label": "用户 2"
+                },
+                {
+                  "node_id": "m:1210",
+                  "entity_type": "movie",
+                  "entity_id": "1210",
+                  "label": "Star Wars: Episode VI"
+                }
+              ],
+              "edges": [
+                {
+                  "type": "rated",
+                  "weight": 2,
+                  "rating": 5,
+                  "ts": 978300760,
+                  "derived": false,
+                  "source_node": "u:1",
+                  "target_node": "m:260"
+                },
+                {
+                  "type": "rated",
+                  "weight": 2,
+                  "rating": 5,
+                  "ts": 978301000,
+                  "derived": false,
+                  "source_node": "u:2",
+                  "target_node": "m:260"
+                },
+                {
+                  "type": "rated",
+                  "weight": 2,
+                  "rating": 5,
+                  "ts": 978302000,
+                  "derived": false,
+                  "source_node": "u:2",
+                  "target_node": "m:1210"
+                }
+              ],
+              "note": "用户 1 与邻居 2 都给来源电影打过高分，邻居给候选电影打 5 分",
+              "path_type": "user_cf",
+              "contribution": 0.52
+            }
+          ]
+        }
+      },
+      {
+        "rank": 2,
+        "movie_id": "1196",
+        "title": "Empire Strikes Back, The (1980)",
+        "genres": [
+          "Action",
+          "Adventure",
+          "Drama",
+          "Sci-Fi",
+          "War"
+        ],
+        "predicted_rating": 4.48,
+        "score": 4.48,
+        "score_type": "predicted_rating",
+        "baseline": 4.05,
+        "neighbor_contribution": 0.43,
+        "evidence": {
+          "neighbors": [
+            {
+              "user_id": "3",
+              "similarity": 0.64,
+              "rating": 5
+            }
+          ],
+          "common_items": 37,
+          "paths": [
+            {
+              "path_id": "user_cf:1196:3:260",
+              "nodes": [
+                {
+                  "node_id": "u:1",
+                  "entity_type": "user",
+                  "entity_id": "1",
+                  "label": "用户 1"
+                },
+                {
+                  "node_id": "m:260",
+                  "entity_type": "movie",
+                  "entity_id": "260",
+                  "label": "Star Wars: Episode IV"
+                },
+                {
+                  "node_id": "u:3",
+                  "entity_type": "user",
+                  "entity_id": "3",
+                  "label": "用户 3"
+                },
+                {
+                  "node_id": "m:1196",
+                  "entity_type": "movie",
+                  "entity_id": "1196",
+                  "label": "Empire Strikes Back, The"
+                }
+              ],
+              "edges": [
+                {
+                  "type": "rated",
+                  "weight": 2,
+                  "rating": 5,
+                  "ts": 978300760,
+                  "derived": false,
+                  "source_node": "u:1",
+                  "target_node": "m:260"
+                },
+                {
+                  "type": "rated",
+                  "weight": 2,
+                  "rating": 5,
+                  "ts": 978301000,
+                  "derived": false,
+                  "source_node": "u:3",
+                  "target_node": "m:260"
+                },
+                {
+                  "type": "rated",
+                  "weight": 2,
+                  "rating": 5,
+                  "ts": 978302000,
+                  "derived": false,
+                  "source_node": "u:3",
+                  "target_node": "m:1196"
+                }
+              ],
+              "note": "用户 1 与邻居 3 都给来源电影打过高分，邻居给候选电影打 5 分",
+              "path_type": "user_cf",
+              "contribution": 0.52
+            }
+          ]
+        }
+      }
+    ],
+    "metrics": {
+      "candidate_count": 1204,
+      "genre_entropy": 0.66,
+      "mean_score": 4.55,
+      "novelty_bits": 8.8,
+      "clipped_count": 0
+    },
+    "evaluation": {
+      "window": {
+        "start": "2002-01-01T00:00:00Z",
+        "end": "2002-06-30T23:59:59Z"
+      },
+      "k": 2,
+      "events": 3,
+      "recall_at_k": 0.3333,
+      "ndcg_at_k": 0.402,
+      "mrr_at_k": 0.25,
+      "note": "该用户验证期高分事件 3 条；指标按训练期候选集排序计算",
+      "excluded_events": 0
+    },
+    "params": {
+      "top_n": 2,
+      "neighbor_k": 30,
+      "min_common": 5,
+      "kg_version": "kg-20261130-120000-a1b2"
+    },
+    "params_hash": "1f2e3d4c5b6a",
+    "resource": {
+      "run_seconds": 0.8,
+      "peak_memory_mb": 180.0,
+      "resource_note": "由虚拟机 /proc 读取进程峰值内存"
+    },
+    "kg_version": "kg-20261130-120000-a1b2",
+    "recommended_count": 2
+  },
+  "params": {
+    "top_n": 2,
+    "neighbor_k": 30,
+    "min_common": 5,
+    "kg_version": "kg-20261130-120000-a1b2"
+  },
+  "time_boundaries": {
+    "T1": "2001-12-31T23:59:59Z",
+    "T2": "2002-06-30T23:59:59Z"
+  },
+  "artifacts": [
+    {
+      "id": "rec-uc-20261130-121500-e5f6:result.json",
+      "title": "推荐结果",
+      "kind": "json",
+      "role": "result",
+      "path": "result.json",
+      "size": 2048,
+      "category": "result",
+      "scheme_name": null,
+      "source": "kg_result_file",
+      "kg_version": "kg-20261130-120000-a1b2",
+      "result_id": "rec-uc-20261130-121500-e5f6",
+      "task_id": null
+    },
+    {
+      "id": "rec-uc-20261130-121500-e5f6:ranking.csv",
+      "title": "推荐排序",
+      "kind": "csv",
+      "role": "ranking",
+      "path": "ranking.csv",
+      "size": 512,
+      "category": "result",
+      "scheme_name": null,
+      "source": "kg_result_file",
+      "kg_version": "kg-20261130-120000-a1b2",
+      "result_id": "rec-uc-20261130-121500-e5f6",
+      "task_id": null
+    }
+  ],
+  "status": "succeeded"
+}

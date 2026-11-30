@@ -1,0 +1,14 @@
+{
+  "ok": false,
+  "interface_version": "1.0",
+  "error": {
+    "code": "VERSION_CONFLICT",
+    "message": "依赖模型的数据版本与请求版本存在差异",
+    "details": {
+      "field": "dependencies.clustering.data_version",
+      "expected": "ml1m-clean-v1",
+      "actual": "ml1m-clean-v0"
+    },
+    "suggested_action": "换用与请求数据版本一致的聚类模型，或改用模型所属的数据版本"
+  }
+}

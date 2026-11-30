@@ -1,0 +1,103 @@
+{
+  "ok": true,
+  "interface_version": "1.0",
+  "status": "succeeded",
+  "task_type": "kg_subgraph",
+  "kg_subgraph": {
+    "kg_version": "kg-20261130-120000-a1b2",
+    "data_version": "ml1m-clean-v1",
+    "view": "facts",
+    "center": {
+      "entity_type": "user",
+      "entity_id": "344",
+      "node_id": "u:344"
+    },
+    "nodes": [
+      {
+        "node_id": "u:344",
+        "entity_type": "user",
+        "entity_id": "344",
+        "label": "用户 344",
+        "attributes": {
+          "gender": "M",
+          "age": 35,
+          "occupation": 14
+        }
+      },
+      {
+        "node_id": "m:1198",
+        "entity_type": "movie",
+        "entity_id": "1198",
+        "label": "Raiders of the Lost Ark (1981)",
+        "attributes": {
+          "genres": [
+            "Action",
+            "Adventure"
+          ]
+        }
+      },
+      {
+        "node_id": "g:Action",
+        "entity_type": "genre",
+        "entity_id": "Action",
+        "label": "Action",
+        "attributes": {
+          "train_movie_count": 587
+        }
+      }
+    ],
+    "edges": [
+      {
+        "edge_id": "rated:u:344:m:1198",
+        "type": "rated",
+        "weight": 2,
+        "rating": 5,
+        "ts": 978300760,
+        "is_high": true,
+        "source_node": "u:344",
+        "target_node": "m:1198",
+        "source": "ratings.dat:12345"
+      },
+      {
+        "edge_id": "belongs:m:1198:g:Action",
+        "type": "belongs",
+        "weight": 0.5,
+        "rating": null,
+        "ts": null,
+        "is_high": null,
+        "source_node": "m:1198",
+        "target_node": "g:Action",
+        "source": "movies.dat:1198"
+      }
+    ],
+    "stats": {
+      "node_count": 3,
+      "edge_count": 2,
+      "entity_counts": {
+        "user": 1,
+        "movie": 1,
+        "genre": 1
+      },
+      "relation_counts": {
+        "rated": 1,
+        "belongs": 1
+      },
+      "truncated": false,
+      "node_limit": 65,
+      "min_rating": 1,
+      "depth": 2
+    },
+    "source_note": "仅使用训练期评分与类型关系",
+    "params": {
+      "center": {
+        "entity_type": "user",
+        "entity_id": "344",
+        "node_id": "u:344"
+      },
+      "node_types": "user,movie,genre",
+      "depth": 2,
+      "node_limit": 65,
+      "min_rating": 1
+    }
+  }
+}

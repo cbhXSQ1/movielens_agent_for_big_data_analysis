@@ -1,0 +1,55 @@
+{
+  "ok": true,
+  "interface_version": "1.0",
+  "task_type": "comparison",
+  "comparison": {
+    "task": "recommendation",
+    "derived_from": [
+      "rec-ct-20261130-121000-c3d4",
+      "rec-uc-20261130-121500-e5f6"
+    ],
+    "algorithms": [
+      {
+        "result_id": "rec-ct-20261130-121000-c3d4",
+        "algorithm": "content_tfidf",
+        "algorithm_version": "content-tfidf-v1"
+      },
+      {
+        "result_id": "rec-uc-20261130-121500-e5f6",
+        "algorithm": "user_cf",
+        "algorithm_version": "user-cf-v1"
+      }
+    ],
+    "top_k_overlap": 1.0,
+    "nmi": null,
+    "ari": null,
+    "metric_deltas": {
+      "recall_at_k": {
+        "left": 0.3333,
+        "right": 0.3333,
+        "delta": 0.0
+      },
+      "ndcg_at_k": {
+        "left": 0.412,
+        "right": 0.402,
+        "delta": 0.01
+      },
+      "mrr_at_k": {
+        "left": 0.25,
+        "right": 0.25,
+        "delta": 0.0
+      }
+    },
+    "resource_deltas": {
+      "run_seconds": {
+        "left": 0.8,
+        "right": 0.9,
+        "delta": -0.1
+      }
+    },
+    "note": "同一图谱、同一投影、同一候选集",
+    "kg_version": "kg-20261130-120000-a1b2",
+    "projection_version": "proj-um-v1",
+    "versions_match": true
+  }
+}

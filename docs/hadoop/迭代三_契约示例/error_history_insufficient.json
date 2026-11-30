@@ -1,0 +1,14 @@
+{
+  "ok": false,
+  "interface_version": "1.0",
+  "error": {
+    "code": "USER_HISTORY_INSUFFICIENT",
+    "message": "用户训练期高分电影数为 3，低于内容推荐下限 5",
+    "details": {
+      "metric": "high_rating_count",
+      "required": 5,
+      "actual": 3
+    },
+    "suggested_action": "改用训练期记录更充分的用户，或改用 User-User 协同过滤"
+  }
+}

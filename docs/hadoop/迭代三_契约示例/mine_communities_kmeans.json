@@ -1,0 +1,194 @@
+{
+  "ok": true,
+  "interface_version": "1.0",
+  "result_id": "cm-km-20261130-122500-b9c0",
+  "status": "succeeded",
+  "status_label": "成功",
+  "task_type": "graph_mining",
+  "graph_mining": {
+    "result_id": "cm-km-20261130-122500-b9c0",
+    "algorithm": "kmeans_similarity",
+    "algorithm_version": "kmeans-sim-v1",
+    "projection_version": "proj-mm-v1",
+    "data_version": "ml1m-clean-v1",
+    "similarity": "structure",
+    "silhouette": 0.231,
+    "inertia": 1823.4,
+    "communities": [
+      {
+        "community_id": 0,
+        "size": 1900,
+        "label": "主流类型偏好",
+        "top_genres": [
+          "Drama",
+          "Comedy"
+        ],
+        "representative_movies": [
+          {
+            "movie_id": "2858",
+            "title": "American Beauty",
+            "weighted_degree": 88.3
+          }
+        ],
+        "genre_entropy": 0.52
+      },
+      {
+        "community_id": 1,
+        "size": 1622,
+        "label": "动作/科幻偏好",
+        "top_genres": [
+          "Action",
+          "Sci-Fi",
+          "Thriller"
+        ],
+        "representative_movies": [
+          {
+            "movie_id": "260",
+            "title": "Star Wars: Episode IV",
+            "weighted_degree": 123.4
+          }
+        ],
+        "genre_entropy": 0.38
+      }
+    ],
+    "stats": {
+      "community_count": 2,
+      "projection_node_count": 3522,
+      "unassigned_movies": 173,
+      "zero_rows": 0,
+      "size_min": 1622,
+      "size_median": 1761.0,
+      "size_max": 1900,
+      "merged_small": 0,
+      "conductance_skipped": 0
+    },
+    "metrics": {
+      "modularity": 0.352,
+      "conductance_mean": 0.145,
+      "genre_entropy_mean": 0.45
+    },
+    "subgraph": {
+      "nodes": [
+        {
+          "community_id": 0,
+          "node_id": "m:2858"
+        },
+        {
+          "community_id": 1,
+          "node_id": "m:260"
+        }
+      ],
+      "edges": [
+        {
+          "weight": 0.08,
+          "source_node": "m:2858",
+          "target_node": "m:260"
+        }
+      ],
+      "node_count": 2,
+      "edge_count": 1,
+      "scope": "top",
+      "community_ids": [
+        0,
+        1
+      ]
+    },
+    "params": {
+      "k": 2,
+      "similarity": "structure",
+      "attr_weight": null,
+      "min_size": 2,
+      "max_iter": 300,
+      "n_init": 10,
+      "random_state": 42,
+      "kg_version": "kg-20261130-120000-a1b2"
+    },
+    "params_hash": "4d5e6f7a8b9c",
+    "assignments": [
+      {
+        "movie_id": "2858",
+        "community_id": 0
+      },
+      {
+        "movie_id": "260",
+        "community_id": 1
+      }
+    ],
+    "resource": {
+      "run_seconds": 4.2,
+      "peak_memory_mb": 320.0,
+      "resource_note": "由虚拟机 /proc 读取进程峰值内存"
+    },
+    "kg_version": "kg-20261130-120000-a1b2",
+    "k_requested": 2,
+    "k_actual": 2,
+    "attr_weight": null
+  },
+  "params": {
+    "k": 2,
+    "similarity": "structure",
+    "kg_version": "kg-20261130-120000-a1b2"
+  },
+  "artifacts": [
+    {
+      "id": "cm-km-20261130-122500-b9c0:result.json",
+      "title": "社区分析结果",
+      "kind": "json",
+      "role": "result",
+      "path": "result.json",
+      "size": 4096,
+      "category": "result",
+      "scheme_name": null,
+      "source": "kg_result_file",
+      "kg_version": "kg-20261130-120000-a1b2",
+      "result_id": "cm-km-20261130-122500-b9c0",
+      "task_id": null
+    },
+    {
+      "id": "cm-km-20261130-122500-b9c0:communities.json",
+      "title": "社区归属",
+      "kind": "json",
+      "role": "communities",
+      "path": "communities.json",
+      "size": 12345,
+      "category": "result",
+      "scheme_name": null,
+      "source": "kg_result_file",
+      "kg_version": "kg-20261130-120000-a1b2",
+      "result_id": "cm-km-20261130-122500-b9c0",
+      "task_id": null
+    },
+    {
+      "id": "cm-km-20261130-122500-b9c0:subgraph.json",
+      "title": "代表性子图",
+      "kind": "json",
+      "role": "subgraph",
+      "path": "subgraph.json",
+      "size": 23456,
+      "category": "result",
+      "scheme_name": null,
+      "source": "kg_result_file",
+      "kg_version": "kg-20261130-120000-a1b2",
+      "result_id": "cm-km-20261130-122500-b9c0",
+      "task_id": null
+    },
+    {
+      "id": "cm-km-20261130-122500-b9c0:metrics.json",
+      "title": "社区指标",
+      "kind": "json",
+      "role": "metrics",
+      "path": "metrics.json",
+      "size": 1024,
+      "category": "result",
+      "scheme_name": null,
+      "source": "kg_result_file",
+      "kg_version": "kg-20261130-120000-a1b2",
+      "result_id": "cm-km-20261130-122500-b9c0",
+      "task_id": null
+    }
+  ],
+  "time_boundaries": {
+    "T1": "2001-12-31T23:59:59Z",
+    "T2": "2002-06-30T23:59:59Z"
+  }
+}

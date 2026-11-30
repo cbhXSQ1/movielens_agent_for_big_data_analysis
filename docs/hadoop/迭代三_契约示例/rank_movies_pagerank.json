@@ -1,0 +1,110 @@
+{
+  "ok": true,
+  "interface_version": "1.0",
+  "task_type": "link_analysis",
+  "link_analysis": {
+    "result_id": "lk-pg-20261130-123000-9a0b",
+    "algorithm": "pagerank",
+    "algorithm_version": "pagerank-v1",
+    "projection_version": "proj-umg-v1",
+    "data_version": "ml1m-clean-v1",
+    "ranking": [
+      {
+        "rank": 1,
+        "movie_id": "260",
+        "title": "Star Wars: Episode IV - A New Hope (1977)",
+        "score": 0.004787,
+        "score_permille": 4.787,
+        "genres": [
+          "Action",
+          "Adventure",
+          "Sci-Fi"
+        ],
+        "high_count": 2812,
+        "score_type": "pagerank_share"
+      },
+      {
+        "rank": 2,
+        "movie_id": "1210",
+        "title": "Star Wars: Episode VI - Return of the Jedi (1983)",
+        "score": 0.004512,
+        "score_permille": 4.512,
+        "genres": [
+          "Action",
+          "Adventure",
+          "Sci-Fi"
+        ],
+        "high_count": 2507,
+        "score_type": "pagerank_share"
+      }
+    ],
+    "convergence": {
+      "iterations": 166,
+      "residual": 9.14e-13,
+      "stop_reason": "tolerance",
+      "tolerance": 1e-12,
+      "max_iter": 300
+    },
+    "metrics": {
+      "spearman_with_popularity": 0.939,
+      "top20_overlap_with_popularity": 1.0,
+      "popularity_baseline": "high_weighted_degree"
+    },
+    "resource": {
+      "run_seconds": 7.0,
+      "peak_memory_mb": 412.0,
+      "resource_note": "由虚拟机 /proc 读取进程峰值内存"
+    },
+    "params": {
+      "damping": 0.85,
+      "tolerance": 1e-12,
+      "max_iter": 300,
+      "top_k": 20,
+      "kg_version": "kg-20261130-120000-a1b2"
+    },
+    "params_hash": "5e6f7a8b9c0d",
+    "kg_version": "kg-20261130-120000-a1b2",
+    "score_meaning": "电影节点在全部电影节点中的相对质量份额",
+    "recommended_count": 2
+  },
+  "params": {
+    "damping": 0.85,
+    "top_k": 20,
+    "kg_version": "kg-20261130-120000-a1b2"
+  },
+  "time_boundaries": {
+    "T1": "2001-12-31T23:59:59Z",
+    "T2": "2002-06-30T23:59:59Z"
+  },
+  "artifacts": [
+    {
+      "id": "lk-pg-20261130-123000-9a0b:result.json",
+      "title": "链接分析结果",
+      "kind": "json",
+      "role": "result",
+      "path": "result.json",
+      "size": 2048,
+      "category": "result",
+      "scheme_name": null,
+      "source": "kg_result_file",
+      "kg_version": "kg-20261130-120000-a1b2",
+      "result_id": "lk-pg-20261130-123000-9a0b",
+      "task_id": null
+    },
+    {
+      "id": "lk-pg-20261130-123000-9a0b:ranking.csv",
+      "title": "电影排序",
+      "kind": "csv",
+      "role": "ranking",
+      "path": "ranking.csv",
+      "size": 512,
+      "category": "result",
+      "scheme_name": null,
+      "source": "kg_result_file",
+      "kg_version": "kg-20261130-120000-a1b2",
+      "result_id": "lk-pg-20261130-123000-9a0b",
+      "task_id": null
+    }
+  ],
+  "status": "succeeded"
+}

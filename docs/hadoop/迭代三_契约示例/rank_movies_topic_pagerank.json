@@ -1,0 +1,151 @@
+{
+  "ok": true,
+  "interface_version": "1.0",
+  "task_type": "link_analysis",
+  "link_analysis": {
+    "result_id": "lk-tp-20261130-123500-c1d2",
+    "algorithm": "topic_pagerank",
+    "algorithm_version": "ppr-topic-v1",
+    "projection_version": "proj-umg-v1",
+    "data_version": "ml1m-clean-v1",
+    "topic_definition": {
+      "topics": [
+        {
+          "name": "Sci-Fi",
+          "seed_count": 274,
+          "weight": 1.0
+        }
+      ],
+      "seed_count": 274,
+      "seed_source": "topic",
+      "seed_weight": "uniform",
+      "seed_source_detail": "movies.dat 类型字段"
+    },
+    "candidate_count": 274,
+    "topic_purity": 1.0,
+    "ranking": [
+      {
+        "rank": 1,
+        "movie_id": "260",
+        "title": "Star Wars: Episode IV - A New Hope (1977)",
+        "score": 0.007812,
+        "score_permille": 7.812,
+        "genres": [
+          "Action",
+          "Adventure",
+          "Sci-Fi"
+        ],
+        "high_count": 2812,
+        "score_type": "pagerank_share"
+      },
+      {
+        "rank": 2,
+        "movie_id": "1196",
+        "title": "Empire Strikes Back, The (1980)",
+        "score": 0.006934,
+        "score_permille": 6.934,
+        "genres": [
+          "Action",
+          "Adventure",
+          "Drama",
+          "Sci-Fi",
+          "War"
+        ],
+        "high_count": 2401,
+        "score_type": "pagerank_share"
+      }
+    ],
+    "rank_changes": [
+      {
+        "movie_id": "1997",
+        "title": "It Came from Outer Space (1953)",
+        "global_rank": 231,
+        "topic_rank": 176,
+        "change": 55
+      },
+      {
+        "movie_id": "2000",
+        "title": "Open Your Eyes (1997)",
+        "global_rank": 180,
+        "topic_rank": 235,
+        "change": -55
+      }
+    ],
+    "convergence": {
+      "iterations": 168,
+      "residual": 8.92e-13,
+      "stop_reason": "tolerance",
+      "tolerance": 1e-12,
+      "max_iter": 300
+    },
+    "metrics": {
+      "topic_purity": 1.0,
+      "spearman_with_popularity": 0.821,
+      "top20_overlap_with_popularity": 0.65,
+      "popularity_baseline": "high_weighted_degree"
+    },
+    "resource": {
+      "run_seconds": 7.2,
+      "peak_memory_mb": 418.0,
+      "resource_note": "由虚拟机 /proc 读取进程峰值内存"
+    },
+    "params": {
+      "topic": "Sci-Fi",
+      "seed_mode": "all",
+      "seed_n": 50,
+      "seed_weight": "uniform",
+      "candidate_scope": "topic",
+      "damping": 0.85,
+      "tolerance": 1e-12,
+      "max_iter": 300,
+      "top_k": 20,
+      "kg_version": "kg-20261130-120000-a1b2"
+    },
+    "params_hash": "6f7a8b9c0d1e",
+    "kg_version": "kg-20261130-120000-a1b2",
+    "score_meaning": "电影节点在候选集合中的相对质量份额",
+    "recommended_count": 2,
+    "topic_purity_baseline": 1.0
+  },
+  "params": {
+    "topic": "Sci-Fi",
+    "damping": 0.85,
+    "top_k": 20,
+    "kg_version": "kg-20261130-120000-a1b2"
+  },
+  "time_boundaries": {
+    "T1": "2001-12-31T23:59:59Z",
+    "T2": "2002-06-30T23:59:59Z"
+  },
+  "artifacts": [
+    {
+      "id": "lk-tp-20261130-123500-c1d2:result.json",
+      "title": "链接分析结果",
+      "kind": "json",
+      "role": "result",
+      "path": "result.json",
+      "size": 2048,
+      "category": "result",
+      "scheme_name": null,
+      "source": "kg_result_file",
+      "kg_version": "kg-20261130-120000-a1b2",
+      "result_id": "lk-tp-20261130-123500-c1d2",
+      "task_id": null
+    },
+    {
+      "id": "lk-tp-20261130-123500-c1d2:ranking.csv",
+      "title": "电影排序",
+      "kind": "csv",
+      "role": "ranking",
+      "path": "ranking.csv",
+      "size": 512,
+      "category": "result",
+      "scheme_name": null,
+      "source": "kg_result_file",
+      "kg_version": "kg-20261130-120000-a1b2",
+      "result_id": "lk-tp-20261130-123500-c1d2",
+      "task_id": null
+    }
+  ],
+  "status": "succeeded"
+}

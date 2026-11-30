@@ -1,0 +1,14 @@
+{
+  "ok": false,
+  "interface_version": "1.0",
+  "error": {
+    "code": "TASK_ALREADY_RUNNING",
+    "message": "已有运行中的任务：ml-20261130-110000-aaaa；构图与清洗、训练共用执行位",
+    "details": {
+      "task_id": "ml-20261130-110000-aaaa",
+      "occupier": "ml-20261130-110000-aaaa",
+      "remedy": "等占用者到终态，或调用 cancel_task 中止它"
+    },
+    "suggested_action": "等占用者结束或取消后重试 build_knowledge_graph"
+  }
+}

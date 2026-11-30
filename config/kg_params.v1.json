@@ -1,0 +1,18 @@
+{
+  "version": "1.0.0",
+  "description": "迭代三构图投影参数的端侧默认值；工具表与 manifest.projections.params 记录实际生效值。",
+  "defaults": {
+    "relation_weight": 0.7,
+    "mm_top_k": 50,
+    "mm_min_similarity": 0.01,
+    "high_rating_threshold": 4,
+    "min_support": 0
+  },
+  "bounds": {
+    "relation_weight": {"type": "number", "minimum": 0.0, "maximum": 1.0},
+    "mm_top_k": {"type": "int", "minimum": 10, "maximum": 200},
+    "mm_min_similarity": {"type": "number", "minimum": 0.001, "maximum": 1.0},
+    "high_rating_threshold": {"type": "int", "minimum": 3, "maximum": 5},
+    "min_support": {"type": "int", "minimum": 0, "maximum": 100}
+  }
+}
