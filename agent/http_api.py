@@ -43,6 +43,18 @@
     下载已发布数据      GET  /api/data/published/download?data_version=&table=
     下载模型产物        GET  /api/models/download?model_id=&path=
 
+迭代三「知识图谱」入口（spec `docs/frontend/specs/迭代三_知识图谱前端_spec.md` §4，
+逻辑在 `agent/kg_api.py`，全部是远端 KG 能力的**薄封装**，不产生业务数字）：
+
+    列图谱版本          GET  /api/kg/versions
+    查图谱状态          GET  /api/kg/status?kg_version=
+    取实体依据          GET  /api/kg/evidence?entity_type=&entity_id=&limit=&kg_version=
+    取局部子图          GET  /api/kg/subgraph?center_entity_type=&center_entity_id=&node_types=
+                             &depth=&node_limit=&min_rating=&kg_version=
+    受理构图            POST /api/kg/build                （JSON，异步受理）
+    下载图谱产物        GET  /api/kg/download?kg_version=&path=
+    下载结果文件        GET  /api/kg/results/download?result_id=&path=
+
 既有端点（`/api/chat`、`/api/validate`、`/api/llm/test`）原样保留，互不冲突。
 原 driver 直取端点（`/api/tasks…` 与本地 `/api/schemes` 列表）已下线：任务与方案
 一律经远端能力服务提供（见下 §3.11），Agent 侧不再保留本地 driver 直取路由。
@@ -61,7 +73,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, quote, unquote, urlparse
 
-from . import llm_providers, ml_models, resources, tools
+from . import kg_api, llm_providers, ml_models, resources, tools
 
 SERVER_VERSION = "agent-http-api/2.0"
 
@@ -1122,6 +1134,38 @@ class Handler(BaseHTTPRequestHandler):
         if len(parts) == 4 and parts[:2] == ["api", "tasks"] and parts[3] == "files":
             return self._resource_call(resources.list_task_files, parts[2])
 
+        # -------- 迭代三：知识图谱（前端 spec §4 的 7 条入口，逻辑在 agent/kg_api.py）--------
+        if u.path in ("/api/kg/versions", "/api/kg/versions/"):
+            return self._resource_call(kg_api.list_versions)
+
+        if u.path in ("/api/kg/status", "/api/kg/status/"):
+            return self._resource_call(kg_api.get_status, one("kg_version"))
+
+        if u.path in ("/api/kg/evidence", "/api/kg/evidence/"):
+            return self._resource_call(
+                kg_api.get_evidence, one("entity_type"), one("entity_id"),
+                one("limit"), one("kg_version"))
+
+        if u.path in ("/api/kg/subgraph", "/api/kg/subgraph/"):
+            return self._resource_call(
+                kg_api.get_subgraph, one("center_entity_type"),
+                one("center_entity_id"), one("node_types"), one("depth"),
+                one("node_limit"), one("min_rating"), one("kg_version"))
+
+        # 图谱目录产物下载：带口令经远端 `/download/kg/…` **流式**中转
+        if u.path == "/api/kg/download":
+            from . import mcp_download
+            return self._relay_download(
+                lambda config: mcp_download.open_kg_stream(
+                    config, one("kg_version"), one("path")))
+
+        # 分析结果文件下载：远端 `/download/kg-result/…`
+        if u.path in ("/api/kg/results/download", "/api/kg/results/download/"):
+            from . import mcp_download
+            return self._relay_download(
+                lambda config: mcp_download.open_kg_result_stream(
+                    config, one("result_id"), one("path")))
+
         return self._send(404, _error_envelope(
             "USAGE", "未知路径：%s" % u.path))
 
@@ -1236,6 +1280,10 @@ class Handler(BaseHTTPRequestHandler):
 
         if u.path == "/api/schemes/delete":
             return self._post_delete_scheme(body)
+
+        # -------- 迭代三：受理构图（异步，立即返回 kg_version；前端 3 秒轮询 status）--------
+        if u.path in ("/api/kg/build", "/api/kg/build/"):
+            return self._resource_call(kg_api.build, body)
 
         if u.path == "/api/chat":
             text = body.get("text", "")

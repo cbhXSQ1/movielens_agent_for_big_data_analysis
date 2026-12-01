@@ -140,16 +140,23 @@ python3 hadoop/driver/run_task.py schemes
 | GET | `/api/files/preview?task_id=&path=` | 预览文本产物 |
 | GET | `/api/files/download?task_id=&path=` | 下载任务产物（Agent 带口令中转） |
 | GET | `/api/data/published/download?data_version=&table=` | 下载已发布数据表 |
+| GET | `/api/kg/versions` | 列图谱版本（迭代三） |
+| GET | `/api/kg/status?kg_version=` | 查图谱状态、计数、校验与任务进度 |
+| GET | `/api/kg/evidence?entity_type=&entity_id=` | 取实体属性、入边出边、群体与坐标 |
+| GET | `/api/kg/subgraph?center_entity_type=&center_entity_id=&depth=&node_limit=` | 取局部子图 |
+| POST | `/api/kg/build` | 受理构图（异步，立即返回 `kg_version`） |
+| GET | `/api/kg/download?kg_version=&path=` | 下载图谱产物（Agent 带口令中转） |
+| GET | `/api/kg/results/download?result_id=&path=` | 下载分析结果文件（Agent 带口令中转） |
 | POST | `/api/chat`、`/api/validate`、`/api/llm/test` | 自然语言入口 / 方案校验 / 大模型连接测试 |
 
 失败一律返回结构化信封 `{"ok": false, "error": {"code", "message"}}`，错误码两端统一。原始数据上传不对外提供（远端不接收），前端不再有上传入口。
 
 ## 七、能力服务对外能力（Agent ↔ Hadoop）
 
-- **工具（30 项）**：校验方案、列方案、发起全流程、只清洗、独立评分、查状态、取结果、取样例、取报告、列任务；取证与自描述（列已发布版本、列任务产物、读产物、取作业计数、取作业日志、列原始数据、取方案内容、能力自描述）；补充（等任务结束、取消任务、查执行位、探活）；**上传方案**与**删除方案**；**迭代二机器学习**（训练分类、训练聚类、训练降维、单条高分预测、列模型、取模型）。
+- **工具（41 项）**：校验方案、列方案、发起全流程、只清洗、独立评分、查状态、取结果、取样例、取报告、列任务；取证与自描述（列已发布版本、列任务产物、读产物、取作业计数、取作业日志、列原始数据、取方案内容、能力自描述）；补充（等任务结束、取消任务、查执行位、探活）；**上传方案**与**删除方案**；**迭代二机器学习**（训练分类、训练聚类、训练降维、单条高分预测、列模型、取模型）；**迭代三知识图谱（11 项）**：构图、图谱状态、版本列表、内容推荐（TF-IDF）、协同推荐（CF）、模块度社区、K-means 社区、全局排序（PageRank）、主题排序（topic-PPR）、实体依据、局部子图。
 - **只读资源**：`ml://schemes`、`ml://scheme/{name}`、`ml://published`、`ml://tasks`、`ml://task/{id}/status|files|report|quarantine`。
 - **长任务**：异步受理 + 等待或查询；状态取值 `queued / running / succeeded / failed / aborted`。
-- **两段下载路由**：`/download/task/{任务编号}/{相对路径}`、`/download/published/{数据版本}/{表名}`（同一口令）。
+- **下载路由（同一口令）**：`/download/task/{任务编号}/{相对路径}`、`/download/published/{数据版本}/{表名}`、`/download/model/{模型编号}/{相对路径}`、`/download/kg/{图谱版本}/{相对路径}`、`/download/kg-result/{分析结果编号}/{相对路径}`。
 - 契约版本两端同为 `1.0`，只做加性变更。细节见 `docs/hadoop/迭代一重构_MCP端侧开发要求.md`、`docs/hadoop/迭代一重构_对端改造说明.md`、`docs/agent/Agent_接口文档.md`（§5）。
 
 ## 八、运行产物

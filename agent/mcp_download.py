@@ -1,10 +1,12 @@
 # -*- coding: utf-8 -*-
 """远端两段只读下载路由的带口令流式取回。
 
-远端 Hadoop 能力服务以普通 HTTP GET 暴露三条只读路由（都要口令）：
+远端 Hadoop 能力服务以普通 HTTP GET 暴露五条只读路由（都要口令）：
     /download/task/{task_id}/{path}
     /download/published/{data_version}/{table}
     /download/model/{model_id}/{path}
+    /download/kg/{kg_version}/{path}
+    /download/kg-result/{result_id}/{path}
 
 浏览器不能持有口令，因此由 Agent 带 `Authorization: Bearer <口令>` 取回，再把响应体
 **流式**转给浏览器（一次只在内存里放一块，绝不整份读进内存）。
@@ -53,6 +55,12 @@ FORBIDDEN_PATH_ERROR = {"code": "FORBIDDEN_PATH", "message": "该路径不允许
 
 #: 模型编号形状不合法时回的结构化错误（契约 §4.1；不发请求）。
 USAGE_ERROR = {"code": "USAGE", "message": "模型编号不合法"}
+
+#: 图谱版本 / 分析结果编号形状不合法时回的结构化错误（不发请求）。
+KG_VERSION_ERROR = {"code": "USAGE",
+                    "message": "图谱版本编号不合法（应为单一分段，如 kg-20261201-120000-a1b2）"}
+KG_RESULT_ERROR = {"code": "USAGE",
+                   "message": "分析结果编号不合法（应为单一分段）"}
 
 #: 模型编号形状：单一分段，只允许字母数字与 `.` `-` `_`（契约 §4.1）。
 _MODEL_ID_RE = re.compile(r"^[A-Za-z0-9._-]+$")
@@ -226,5 +234,36 @@ def open_model_stream(config, model_id, relpath, transport=None):
         return None, None, dict(FORBIDDEN_PATH_ERROR)   # 本机先拒：不发请求
     url = "%s/download/model/%s/%s" % (
         base_url(config), quote(str(model_id or ""), safe=""),
+        quote(str(relpath or ""), safe="/"))
+    return _open(config, url, transport)
+
+
+def open_kg_stream(config, kg_version, relpath, transport=None):
+    """图谱目录产物下载（`/download/kg/{kg_version}/{path}`）。
+
+    与模型下载同构：同一口令头、同一错误语义与状态映射。远端 `downloadable_kg_file`
+    还会额外要求该文件在 `checksums.sha256` 里登记过——清单即权威，本层不绕过。
+    """
+    if not _safe_model_id(kg_version):
+        return None, None, dict(KG_VERSION_ERROR)       # 本机先拒：不发请求
+    if not _safe_relpath(relpath):
+        return None, None, dict(FORBIDDEN_PATH_ERROR)   # 本机先拒：不发请求
+    url = "%s/download/kg/%s/%s" % (
+        base_url(config), quote(str(kg_version or ""), safe=""),
+        quote(str(relpath or ""), safe="/"))
+    return _open(config, url, transport)
+
+
+def open_kg_result_stream(config, result_id, relpath, transport=None):
+    """图谱分析结果文件下载（`/download/kg-result/{result_id}/{path}`）。
+
+    清单取自该结果目录的 `artifacts.json`（远端判定），本层只做形状守卫与转发。
+    """
+    if not _safe_model_id(result_id):
+        return None, None, dict(KG_RESULT_ERROR)
+    if not _safe_relpath(relpath):
+        return None, None, dict(FORBIDDEN_PATH_ERROR)
+    url = "%s/download/kg-result/%s/%s" % (
+        base_url(config), quote(str(result_id or ""), safe=""),
         quote(str(relpath or ""), safe="/"))
     return _open(config, url, transport)
