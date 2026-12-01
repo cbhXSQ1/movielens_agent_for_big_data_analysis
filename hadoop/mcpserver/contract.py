@@ -98,6 +98,28 @@ CODE_FORBIDDEN_HOST = "FORBIDDEN_HOST"
 # 中止类（加性新增）：信号发不出去、或任务已不在可中止的状态
 CODE_CANCEL_FAILED = "CANCEL_FAILED"
 
+# ---- 迭代三 · 知识图谱：新增十一枚 ----
+# 图谱未就绪：latest_ready 为空，或指定版本尚未通过校验。
+CODE_GRAPH_NOT_READY = "GRAPH_NOT_READY"
+# 构图校验存在不可恢复项。
+CODE_GRAPH_VALIDATION_FAILED = "GRAPH_VALIDATION_FAILED"
+# 编号在 users.dat / movies.dat 中查无记录。
+CODE_USER_NOT_FOUND = "USER_NOT_FOUND"
+CODE_MOVIE_NOT_FOUND = "MOVIE_NOT_FOUND"
+# 类型名不在 18 个类型之内。
+CODE_GENRE_NOT_FOUND = "GENRE_NOT_FOUND"
+# 编号存在，训练期评分边为 0。
+CODE_USER_NOT_IN_GRAPH = "USER_NOT_IN_GRAPH"
+CODE_MOVIE_NOT_IN_GRAPH = "MOVIE_NOT_IN_GRAPH"
+# 用户训练期计数低于算法下限。
+CODE_USER_HISTORY_INSUFFICIENT = "USER_HISTORY_INSUFFICIENT"
+# 候选集、邻居集合或投影边集为空。
+CODE_NO_VALID_CONNECTION = "NO_VALID_CONNECTION"
+# 类型有效，训练期成员电影为 0。
+CODE_TOPIC_EMPTY = "TOPIC_EMPTY"
+# 幂迭代达到上限，残差仍大于等于容差。
+CODE_NOT_CONVERGED = "NOT_CONVERGED"
+
 # 模型编号不存在（加性新增）：用在"预测""取模型元数据"两条能力上。
 # 为什么不复用"任务不存在"：模型编号与任务编号同形同源，但用户此刻关心的是"这个模型在不在"，
 # 说成"任务不存在"会把人引去查任务历史，方向偏了。
@@ -267,15 +289,26 @@ def envelope_ok(**payload):
     return out
 
 
-def envelope_error(code, message, **extra):
-    """失败信封：`ok=false` + `error{code,message,...}`。
+def envelope_error(code, message, suggested_action=None, details=None, **extra):
+    """失败信封：`ok=false` + `error{code,message,details,suggested_action,…}`。
 
-    `message` 面向用户，应当能直接转述；`extra` 放定位信息（哪个任务、哪份产物）。
+    `message` 面向用户，写成能直接转述的一句中文；`suggested_action` 写"用户下一步该做什么"，
+    同样面向用户（例如"先构建一次知识图谱，再执行这次分析"）。
+    `details` 放机器可读的定位信息（编号、字段名、期望值与实际值）。
+
+    定位信息在 `error.details` 下给一份结构化副本，同时在 `error` 顶层保留同名字段：
+    对端早期版本读顶层，新版本读 `details`，两代都能取到值。
     """
     err = {"code": code, "message": message}
+    merged = dict(details or {})
     for key, value in extra.items():
         if value is not None:
             err[key] = value
+            merged.setdefault(key, value)
+    if merged:
+        err["details"] = merged
+    if suggested_action:
+        err["suggested_action"] = suggested_action
     return {"ok": False, "interface_version": INTERFACE_VERSION, "error": err}
 
 
@@ -320,11 +353,13 @@ class StructuredError(Exception):
     "协议封装"分开：工具体只负责判断与抛错，服务层统一成信封。
     """
 
-    def __init__(self, code, message, **extra):
+    def __init__(self, code, message, suggested_action=None, **extra):
         Exception.__init__(self, message)
         self.code = code
         self.message = message
+        self.suggested_action = suggested_action
         self.extra = dict(extra)
 
     def to_envelope(self):
-        return envelope_error(self.code, self.message, **self.extra)
+        return envelope_error(self.code, self.message,
+                              suggested_action=self.suggested_action, **self.extra)

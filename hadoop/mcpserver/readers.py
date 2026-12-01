@@ -837,6 +837,11 @@ def get_task_status(args, ctx=None):
     """
     task_id = args.get("task_id")
     payload = _call(CMD_STATUS, {"task-id": task_id}, ctx)
+    # 执行侧新版 status 会对 `scope` 无条件回传（缺值时是 null）。本端约定"取不到就不给"：
+    # 空值在这里摘掉，免得对端分不清"没这一项"与"这一项是空"。
+    for key in _STATUS_EXTRA_FIELDS:
+        if payload.get(key) is None:
+            payload.pop(key, None)
     for key, value in _status_extra_fields(ctx, task_id).items():
         payload.setdefault(key, value)
     payload.update(_task_versions(ctx, task_id, payload.get("status")))
