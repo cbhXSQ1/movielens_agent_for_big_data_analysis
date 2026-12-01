@@ -493,15 +493,6 @@ def build_edges(source, node_info, kg_version, t1, high_rating_threshold):
         "line": lines,
     }
 
-    future_mask = ~train
-    future = {
-        "user_id": tables["user"][future_mask],
-        "movie_id": tables["movie"][future_mask],
-        "rating": tables["rating"][future_mask],
-        "ts": tables["ts"][future_mask],
-        "line": tables["line"][future_mask],
-    }
-
     movie_genres = node_info["stats"]["movie_genres"]
     belongs = {"movie_id": [], "genre": [], "weight": [], "genre_index": [],
                "line": []}
@@ -519,7 +510,7 @@ def build_edges(source, node_info, kg_version, t1, high_rating_threshold):
             belongs["genre_index"].append(position)
             belongs["line"].append(int(record.get("line_no") or 0))
 
-    return {"rated": rated, "belongs": belongs, "future": future}
+    return {"rated": rated, "belongs": belongs}
 
 
 # ---------------------------------------------------------------------------

@@ -52,7 +52,7 @@ import time
 import numpy as np
 from scipy.stats import spearmanr
 
-from . import artifacts, cache, ids, ki, spec, store
+from . import artifacts, cache, existence, ids, ki, spec, store
 from .errors import KGError
 
 try:                                    # Windows 没有 resource 模块：内存峰值如实取不到
@@ -667,6 +667,21 @@ def topic_pagerank(repo_root, topic=None, seed_movies=None, user_id=None,
         for raw in movie_seed_ids:
             mid = _entity_id(raw)
             if mid not in graph["movies"]:
+                # 节点文件之外还要回原始表确认一次：有些编号在 movies.dat 里、只是没有评分边，
+                # 这种属于"存在但不在图里"，与"编号根本不存在"要给不同的结论。
+                verdict = existence.classify(repo_root, graph["data_version"],
+                                             "movie", mid, in_graph=False)
+                if verdict == "not_in_graph":
+                    raise KGError("MOVIE_NOT_IN_GRAPH",
+                                  "电影 %s 存在，但训练期评分边数为 0" % raw,
+                                  suggested_action="换一部训练期有评分的电影后重试",
+                                  movie_id=str(raw), kg_version=version)
+                if verdict == "not_found_unknown":
+                    raise KGError("MOVIE_NOT_FOUND",
+                                  "电影编号不在图谱里：%s（本机没有发布数据缓存，未能核对原始表）"
+                                  % raw,
+                                  suggested_action="核对电影编号；如需核对原始表，先取一次发布数据",
+                                  movie_id=str(raw), verified_against="node_file_only")
                 raise KGError("MOVIE_NOT_FOUND", "电影编号不在发布数据中：%s" % raw,
                               suggested_action="核对电影编号后重试",
                               movie_id=str(raw))
@@ -685,6 +700,19 @@ def topic_pagerank(repo_root, topic=None, seed_movies=None, user_id=None,
     if has_user:
         uid = _entity_id(user_id)
         if uid not in graph["users"]:
+            verdict = existence.classify(repo_root, graph["data_version"],
+                                         "user", uid, in_graph=False)
+            if verdict == "not_in_graph":
+                raise KGError("USER_NOT_IN_GRAPH",
+                              "用户 %s 存在，但训练期评分边数为 0" % (user_id,),
+                              suggested_action="换一位训练期有评分的用户后重试",
+                              user_id=str(user_id), kg_version=version)
+            if verdict == "not_found_unknown":
+                raise KGError("USER_NOT_FOUND",
+                              "用户编号不在图谱里：%s（本机没有发布数据缓存，未能核对原始表）"
+                              % (user_id,),
+                              suggested_action="核对用户编号；如需核对原始表，先取一次发布数据",
+                              user_id=str(user_id), verified_against="node_file_only")
             raise KGError("USER_NOT_FOUND", "用户编号不在发布数据中：%s" % (user_id,),
                           suggested_action="核对用户编号后重试", user_id=str(user_id))
         if uid not in graph["users_with_edges"]:

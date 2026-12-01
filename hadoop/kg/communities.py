@@ -31,7 +31,7 @@ import time
 import numpy as np
 from scipy import sparse
 
-from . import artifacts, cache, ids, ki, spec, store
+from . import artifacts, cache, existence, ids, ki, spec, store
 from .errors import KGError
 
 # ---- 常量（进结果、进 params_hash，改动即换算法版本）----
@@ -670,7 +670,8 @@ def _subgraph_payload(labels, node_ids, degree, matrix, scope, community_ids):
 
 
 def _target_payload(target_movie, target_community, labels, node_ids,
-                    community_index, movies_by_id, kg_version):
+                    community_index, movies_by_id, kg_version,
+                    repo_root=None, data_version=None):
     """按契约 §4.6 组装 `target`：先按电影定位社区，再与 `target_community_id` 比对。"""
     projection_index = {}
     for position, node_id in enumerate(node_ids):
@@ -678,6 +679,19 @@ def _target_payload(target_movie, target_community, labels, node_ids,
 
     if target_movie is not None:
         if target_movie not in movies_by_id:
+            verdict = existence.classify(repo_root, data_version, "movie",
+                                         target_movie, in_graph=False) if repo_root else None
+            if verdict == "not_in_graph":
+                raise KGError("MOVIE_NOT_IN_GRAPH",
+                              "电影 %s 存在，但训练期评分边数为 0" % target_movie,
+                              suggested_action="换一部训练期有评分的电影后重试",
+                              movie_id=target_movie, kg_version=kg_version)
+            if verdict == "not_found_unknown":
+                raise KGError("MOVIE_NOT_FOUND",
+                              "电影 %s 不在图谱里（本机没有发布数据缓存，未能核对原始表）"
+                              % target_movie,
+                              suggested_action="核对电影编号；如需核对原始表，先取一次发布数据",
+                              movie_id=target_movie, verified_against="node_file_only")
             raise KGError("MOVIE_NOT_FOUND",
                           "电影 %s 不在 movies.dat 里" % target_movie,
                           suggested_action="换一个在 movies.dat 里的电影编号后重试",
@@ -855,7 +869,8 @@ def modularity(repo_root, resolution=1.0, min_size=2, target_movie_id=None,
     if target_movie is not None or target_community is not None:
         target, target_community_id_value = _target_payload(
             target_movie, target_community, labels, node_ids, community_index,
-            movies_by_id, version)
+            movies_by_id, version, repo_root,
+            (manifest or {}).get("data_version") or spec.DEFAULT_DATA_VERSION)
 
     if scope == "target":
         selected = [target_community_id_value]
@@ -998,7 +1013,8 @@ def kmeans(repo_root, k, similarity="structure", attr_weight=0.7, min_size=2, ma
     if target_movie is not None or target_community is not None:
         target, target_community_id_value = _target_payload(
             target_movie, target_community, labels, node_ids, community_index,
-            movies_by_id, version)
+            movies_by_id, version, repo_root,
+            (manifest or {}).get("data_version") or spec.DEFAULT_DATA_VERSION)
         if target_community_id_value < 0:
             target["community"] = None
 

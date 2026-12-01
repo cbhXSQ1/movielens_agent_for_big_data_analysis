@@ -330,6 +330,13 @@ class ContentTfidfTest(_RecommendRepoTest):
         self.assertEqual(evaluation["ndcg_at_k"], 1.0)
         self.assertEqual(evaluation["mrr_at_k"], 1.0)
 
+    def test_none_uses_defaults(self):
+        block = self.content(top_n=None)["recommendation"]
+        self.assertEqual(block["params"]["top_n"], 10)
+        self.assertEqual(block["recommended_count"], 3)
+        cf = self.cf(top_n=2, neighbor_k=None, min_common=2)["recommendation"]
+        self.assertEqual(cf["params"]["neighbor_k"], 30)
+
     def test_result_directory_and_index(self):
         before = len(ki.read_index(self.root)["results"])
         result = self.content(top_n=3)
@@ -644,6 +651,24 @@ class ParamValidationTest(_RecommendRepoTest):
         self._assert_usage(self.content, "user_id", (), user_id="abc")
 
 
+class MetricsFormulaTest(unittest.TestCase):
+    """§9 两个指标的公式：类型熵按 18 个类型归一，新颖度按训练期热度取负 log2。"""
+
+    @unittest.skipUnless(HAVE_KG, SKIP_REASON)
+    def test_genre_entropy(self):
+        items = [{"genres": ["A", "B"]}, {"genres": ["A"]}]
+        # 计数 A=2、B=1：H = -(2/3·ln(2/3) + 1/3·ln(1/3)) = 0.636514
+        # 归一化：H / ln(18) = 0.636514 / 2.890372 = 0.220218
+        self.assertEqual(recommend._genre_entropy(items), 0.2202)
+        self.assertEqual(recommend._genre_entropy([{"genres": ["A"]}]), 0.0)
+
+    @unittest.skipUnless(HAVE_KG, SKIP_REASON)
+    def test_novelty_bits(self):
+        items = [{"movie_id": "1"}, {"movie_id": "2"}]
+        # 热度 2/8 与 4/8：均值 = (2 + 1) / 2 = 1.5 bit
+        self.assertEqual(recommend._novelty_bits(items, {1: 2, 2: 4}, 8), 1.5)
+
+
 class ContentTokenizerTest(unittest.TestCase):
     """`content_tokenizer_v1` 的固定输入 → 固定输出（契约点名的版本化常量）。"""
 
@@ -664,6 +689,9 @@ class ContentTokenizerTest(unittest.TestCase):
         self.assertEqual(recommend._title_tokens("The Matrix (1999)"), ["matrix"])
         self.assertEqual(recommend._title_tokens("Spider-Man (2002)"),
                          ["spider", "man"])
+        # 重音字母是词的一部分，不能被当标点切开
+        self.assertEqual(recommend._title_tokens("Léon / Amélie (1994)"),
+                         ["léon", "amélie"])
 
     @unittest.skipUnless(HAVE_KG, SKIP_REASON)
     def test_document_tokens_use_prefixes(self):

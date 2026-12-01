@@ -99,8 +99,9 @@ content_tokenizer_v1 = {
     "lowercase": True,
     #: 去掉括号年份（`(1995)`、`( 1995 )`，18/19/20 开头）。
     "year_pattern": r"\(\s*(?:18|19|20)\d{2}\s*\)",
-    #: 标点与连字符都按分隔符处理（`spider-man` → `spider`、`man`）。
-    "separator_pattern": r"[^0-9a-z]+",
+    #: 标点与连字符都按分隔符处理（`spider-man` → `spider`、`man`）；重音字母保留，
+    #: 因此用 `\W` 而不是 `[^0-9a-z]`（真实数据里有 `Léon`、`Amélie` 这类标题）。
+    "separator_pattern": r"[\W_]+",
     "hyphen_rule": "连字符与标点一样按分隔符切开，不保留连字符本身",
     "min_length": 1,
     "stopwords": (
@@ -866,6 +867,7 @@ def content_tfidf(repo_root, user_id, top_n=DEFAULT_TOP_N,
                   exclude_movie_ids=None, kg_version=None):
     """按电影内容（类型词 + 标题词）的 TF-IDF 余弦做推荐（契约 §4.4）。"""
     started = time.time()
+    top_n = DEFAULT_TOP_N if top_n is None else top_n
     top_n = _check_int("top_n", top_n, *TOP_N_RANGE)
     uid = _parse_user_id(user_id)
     excluded = _parse_exclude(exclude_movie_ids)
@@ -1025,6 +1027,9 @@ def user_cf(repo_root, user_id, top_n=DEFAULT_TOP_N, neighbor_k=DEFAULT_NEIGHBOR
             min_common=DEFAULT_MIN_COMMON, exclude_movie_ids=None, kg_version=None):
     """按用户口味相似度做 User-User 协同过滤（契约 §4.5）。"""
     started = time.time()
+    top_n = DEFAULT_TOP_N if top_n is None else top_n
+    neighbor_k = DEFAULT_NEIGHBOR_K if neighbor_k is None else neighbor_k
+    min_common = DEFAULT_MIN_COMMON if min_common is None else min_common
     top_n = _check_int("top_n", top_n, *TOP_N_RANGE)
     neighbor_k = _check_int("neighbor_k", neighbor_k, *NEIGHBOR_K_RANGE)
     min_common = _check_int("min_common", min_common, *MIN_COMMON_RANGE)
