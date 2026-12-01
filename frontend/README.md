@@ -2,7 +2,25 @@
 
 Vue 3 + Vite + TypeScript 单页应用，组件库 [Naive UI](https://www.naiveui.com/)，状态管理 Pinia，测试 Vitest + Vue Test Utils。
 
-> 本目录处于「前端重写·基建」阶段：仅工程骨架与占位页，业务界面由后续子智能体按 `docs/frontend/前端重写计划.md` 实现。
+> 当前进度：**迭代一重构（能力服务 + Agent + 前端重写）、迭代二（机器学习）与迭代三（知识图谱）前端界面均已完成**。
+> 迭代三前端消费 Agent 的 `/api/kg/*`（契约见 `docs/frontend/specs/迭代三_知识图谱前端_spec.md`）；
+> Agent 侧接口尚未合入本仓库，联调前页面会如实显示「未接入能力服务 / 暂无图谱」，不展示任何示意数据。
+
+## 当前覆盖范围
+
+| 阶段 | 界面 | 状态 |
+|---|---|---|
+| 迭代一 | 对话（LLM 主控 / 离线直调）、五维评分、评估报告、metrics.json、方案依据、资源（原始数据 / 已发布数据 / 方案 / 产出文件）、任务进度、对话树与分支 | 已完成 |
+| 迭代二 | 迭代二模型（列表 / 详情 / 产物下载）、机器学习结果三视图（分类 / 聚类 / 降维） | 已完成 |
+| 迭代三 | 知识图谱标签（状态卡 / 推荐·排序·社区·对照板块 / 三列子图与径向聚焦 / 证据抽屉 / 左栏图谱段构图） | 前端已完成，待 Agent 接口联调 |
+
+### 知识图谱页（迭代三）
+
+- 左栏资源面板第六段「图谱」：版本列表、构图表单（数据版本 / 聚类模型 / 降维模型）、产物下载。
+- 中栏「知识图谱」：状态卡（计数 / 覆盖率 / 校验 / 依赖模型 / 投影）+ 7 类结果板块渲染。
+- 子图：默认三列（用户 → 电影 → 类型），双击节点或抽屉按钮进入径向聚焦，双击中心/空白返回。
+- 证据抽屉：单击推荐行/榜单行/子图节点打开，可换实体、切聚焦。
+- 分析结果来自对话触发的 `result_payload.blocks`；构图走 `POST /api/kg/build` + 3 秒轮询。
 
 ## 环境要求
 
@@ -37,6 +55,8 @@ npm run preview    # 本地预览 dist/ 产物
 npm run test       # vitest run
 ```
 
+当前规模：54 个测试文件、471 条用例（2026-12-01 实测全绿）。
+
 ## 接口基址配置
 
 默认接口基址为 `http://localhost:8765`（后端 `python3 -m agent.http_api --port 8765`，已开 CORS）。
@@ -67,14 +87,20 @@ frontend/
   tsconfig.node.json    # 构建工具 TS 配置
   src/
     main.ts             # 应用入口
-    App.vue             # 根组件（n-config-provider）
+    App.vue             # 根组件（n-config-provider + AppShell）
     env.d.ts            # 环境类型声明
-    api/                # 数据层（config.ts 为接口基址常量）
-    stores/             # Pinia stores
-    views/              # 页面级视图
-    components/         # 通用组件
-    theme/              # Naive UI 主题配置
-    __tests__/          # 测试
+    api/                # 数据层：config / http / endpoints / sse / resources / models / kg / llmProviders / types
+    stores/             # 12 个 Pinia store：conversations / chat / tasks / artifacts / tree /
+                        #   centerTabs / resources / models / kg / settings / tools / connection
+    views/
+      tabs/             # 中栏标签视图：对话 / 五维评分 / 评估报告 / metrics / 方案依据 /
+                        #   迭代二模型 / 知识图谱 / 产物 / 模型详情 / 方案内容 / 文件预览
+      panels/           # 左栏面板：对话列表 / 对话树 / 资源 / 任务进度
+    components/         # 外壳（AppShell / LeftRail / TopBar / RightRail / CenterTabs）与业务组件
+                        #   basis / chat / progress / resources / results(含 ml) / kg / tree
+    composables/        # useNarrowScreen / useResultBlocks / useResultTabNav / useTreeWindowOpen
+    styles/ theme/ utils/
+    __tests__/          # Vitest 用例
 ```
 
 ## 路径别名

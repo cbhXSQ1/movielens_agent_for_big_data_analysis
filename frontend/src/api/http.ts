@@ -81,6 +81,19 @@ export const ERROR_CODE_TEXT: Record<string, string> = {
   // 其余 ML 相关码（DEPENDENCY_MISSING / TASK_ALREADY_RUNNING / USAGE /
   // TASK_FAILED / WAIT_LIMIT_REACHED / ABORTED / UNAUTHORIZED / FORBIDDEN_HOST）沿用上方定义。
   MODEL_NOT_FOUND: '模型编号不存在',
+
+  // 迭代三（知识图谱）契约 §5：11 枚加性新增码。
+  GRAPH_NOT_READY: '当前没有可用的知识图谱，请先完成构图',
+  GRAPH_VALIDATION_FAILED: '图谱校验未通过',
+  USER_NOT_FOUND: '用户不存在',
+  MOVIE_NOT_FOUND: '电影不存在',
+  GENRE_NOT_FOUND: '类型不存在',
+  USER_NOT_IN_GRAPH: '用户不在当前图谱中',
+  MOVIE_NOT_IN_GRAPH: '电影不在当前图谱中',
+  USER_HISTORY_INSUFFICIENT: '用户历史不足，无法生成推荐',
+  NO_VALID_CONNECTION: '没有有效连接，无法生成子图',
+  TOPIC_EMPTY: '主题为空，无法做主题排序',
+  NOT_CONVERGED: '迭代未收敛，未产出结果',
 }
 
 /** 把错误码翻成中文；未知码给可读兜底（保留原码便于排查）。 */

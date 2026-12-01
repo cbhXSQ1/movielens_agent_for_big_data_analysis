@@ -120,13 +120,13 @@ afterEach(() => {
     .forEach((node) => node.remove())
 })
 
-describe('FG.1 · 资源面板四段框架', () => {
-  it('渲染四段与对应标签，连接就绪后拉取三段列表', async () => {
+describe('FG.1 · 资源面板六段框架', () => {
+  it('渲染六段与对应标签，连接就绪后拉取五段列表', async () => {
     const wrapper = mountPanel()
     await flushPromises()
 
     expect(wrapper.find('[data-testid="panel-resources"]').exists()).toBe(true)
-    for (const seg of ['raw', 'published', 'schemes', 'files']) {
+    for (const seg of ['raw', 'published', 'schemes', 'files', 'models', 'kg']) {
       expect(wrapper.find(`[data-testid="resources-tab-${seg}"]`).exists()).toBe(true)
       expect(wrapper.find(`[data-testid="resources-segment-${seg}"]`).exists()).toBe(true)
     }
@@ -134,6 +134,8 @@ describe('FG.1 · 资源面板四段框架', () => {
     expect(paths).toContain('/api/data/raw')
     expect(paths).toContain('/api/data/published')
     expect(paths).toContain('/api/schemes')
+    expect(paths).toContain('/api/models')
+    expect(paths).toContain('/api/kg/versions')
     expect(wrapper.find('[data-testid="raw-empty"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="published-empty"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="schemes-empty"]').exists()).toBe(true)
