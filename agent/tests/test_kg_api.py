@@ -65,8 +65,11 @@ VERSIONS = [
 
 
 def test_list_versions_passes_through_and_drops_non_objects():
+    # 远端真实形状：结果包在 `kg_versions` 里（契约 §4.3）
     client = FakeMcpClient({"list_kg_versions": {
-        "ok": True, "versions": VERSIONS + ["脏数据", None], "latest_ready": KG_VERSION}})
+        "ok": True, "task_type": "kg_versions",
+        "kg_versions": {"versions": VERSIONS + ["脏数据", None],
+                        "latest_ready": KG_VERSION}}})
     out = kg_api.list_versions(client)
     assert [v["kg_version"] for v in out["versions"]] == [
         KG_VERSION, "kg-20261201-113000-9f8e"]
@@ -76,9 +79,23 @@ def test_list_versions_passes_through_and_drops_non_objects():
 
 def test_list_versions_keeps_null_latest_ready_as_null():
     client = FakeMcpClient({"list_kg_versions": {
-        "ok": True, "versions": [], "latest_ready": None}})
+        "ok": True, "task_type": "kg_versions",
+        "kg_versions": {"versions": [], "latest_ready": None}}})
     out = kg_api.list_versions(client)
     assert out == {"versions": [], "latest_ready": None}
+
+
+def test_list_versions_tolerates_flat_shape():
+    """回归：只看顶层 `versions` 的旧实现会让「已就绪图谱」显示成空列表。
+
+    远端换成嵌套形状后仍保留对扁平形状的兼容，避免两端口径不一致时静默变空。
+    """
+    client = FakeMcpClient({"list_kg_versions": {
+        "ok": True, "versions": VERSIONS, "latest_ready": KG_VERSION}})
+    out = kg_api.list_versions(client)
+    assert [v["kg_version"] for v in out["versions"]] == [
+        KG_VERSION, "kg-20261201-113000-9f8e"]
+    assert out["latest_ready"] == KG_VERSION
 
 
 def test_get_status_omits_kg_version_when_absent():

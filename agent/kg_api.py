@@ -64,10 +64,16 @@ def list_versions(client):
     本层不排序、不挑“最新”，也不在后端为空时编一个空版本。
     """
     env = _remote(client, "list_kg_versions")
-    versions = env.get("versions")
+    # 远端把结果包在 `kg_versions` 里（契约 §4.3）：
+    #   {"ok":true,"task_type":"kg_versions","kg_versions":{"versions":[...],"latest_ready":…}}
+    # 早期实现只看顶层 `versions`，导致「图谱已就绪但版本列表为空」，联调时必现。
+    body = env.get("kg_versions")
+    if not isinstance(body, dict):
+        body = env
+    versions = body.get("versions")
     versions = [dict(item) for item in versions if isinstance(item, dict)] \
         if isinstance(versions, list) else []
-    latest = env.get("latest_ready")
+    latest = body.get("latest_ready")
     return {"versions": versions,
             "latest_ready": latest if isinstance(latest, str) else None}
 
