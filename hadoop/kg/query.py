@@ -202,23 +202,20 @@ def load_graph(repo_root, kg_version=None):
 
 
 def _published_entity_exists(repo_root, data_version, entity_type, text):
-    """实体是否在本机发布缓存的三表里（只读编号列；缓存缺失时给 False）。"""
-    name = DATA_TABLE_FILES.get(entity_type)
-    if not name or not data_version:
-        return False
-    path = os.path.join(repo_root, DATA_CACHE_REL, str(data_version), name)
-    if not os.path.isfile(path):
-        return False
-    wanted = _id_key(text)
+    """实体是否在本机发布缓存的三表里；缓存缺失时返回 None（无法核对）。
+
+    存在性判定收在 `kg.existence` 一处：三个分析模块与查询模块都对同一份判定，
+    这样"编号不存在"与"存在但不在图里"的结论不会在不同工具之间飘。
+    """
+    from . import existence
+
+    known = existence.published_ids(repo_root, data_version, entity_type)
+    if known is None:
+        return None
     try:
-        with io.open(path, encoding="iso-8859-1", newline="") as handle:
-            for line in handle:
-                head = line.split("::", 1)[0].strip()
-                if head and _id_key(head) == wanted:
-                    return True
-    except OSError:
+        return int(str(text).strip()) in known
+    except (TypeError, ValueError):
         return False
-    return False
 
 
 def _not_in_graph_error(entity_type, entity_id, version):
@@ -240,10 +237,18 @@ def _not_found(graph, repo_root, entity_type, text):
         raise KGError("GENRE_NOT_FOUND", "类型名不在图谱的 18 个类型之内：%s" % text,
                       suggested_action="换一个 available_genres 里的类型名再试",
                       genre=text, available_genres=available)
-    if _published_entity_exists(repo_root, graph.data_version, entity_type, text):
+    exists = _published_entity_exists(repo_root, graph.data_version, entity_type, text)
+    if exists:
         raise _not_in_graph_error(entity_type, entity_id, graph.version)
     code = "USER_NOT_FOUND" if entity_type == "user" else "MOVIE_NOT_FOUND"
     source = "users.dat" if entity_type == "user" else "movies.dat"
+    if exists is None:
+        raise KGError(code,
+                      "%s %s 不在图谱里（本机没有发布数据缓存，未能核对 %s）"
+                      % (_cn_entity(entity_type), entity_id, source),
+                      suggested_action="核对编号；如需核对原始表，先取一次发布数据",
+                      verified_against="node_file_only",
+                      **{DETAIL_ID_FIELD[entity_type]: entity_id})
     raise KGError(code, "%s %s 不在 %s 中" % (_cn_entity(entity_type), entity_id, source),
                   suggested_action="用 %s 里的原始编号再试" % source,
                   **{DETAIL_ID_FIELD[entity_type]: entity_id})

@@ -34,13 +34,6 @@ STATUS_ARTIFACTS = (
     (spec.PROJECTION_FILES[spec.PROJECTION_MM], ("projection", "MM 投影缓存")),
 )
 
-#: 清单里图谱状态块的字段顺序（契约 §4.2 表格的顺序）。
-STATUS_FIELDS = ("kg_version", "ready", "data_version", "time_boundaries", "counts",
-                 "coverage", "attribute_provenance", "limitation_note", "anomalies",
-                 "validation", "dependencies", "projections", "manifest_hash",
-                 "created_at")
-
-
 # ---------------------------------------------------------------------------
 # 读取与定位
 # ---------------------------------------------------------------------------
@@ -75,25 +68,19 @@ def _entry_for(entries, kg_version):
     return None
 
 
-def _latest_entry(entries):
-    if not entries:
-        return None
-    return sorted(entries, key=lambda entry: (str(entry.get("created_at") or ""),
-                                              str(entry.get("kg_version") or "")))[-1]
-
-
 def _resolve(repo_root, kg_version):
     """定位版本并返回 (版本, 索引条目, 任务状态, 清单)；找不到抛 `TASK_NOT_FOUND`。"""
     entries = _entries(repo_root)
     if kg_version in (None, ""):
+        # 契约 §4.2：缺省取 `latest_ready`；它为空时说明还没有通过校验的图谱，
+        # 按错误表返回 GRAPH_NOT_READY（排队/运行中的版本要显式传编号才能查）。
         version = ki.latest_ready(repo_root)
         if not version:
-            latest = _latest_entry(entries)
-            version = latest.get("kg_version") if latest else None
-        if not version:
-            raise KGError("GRAPH_NOT_READY", "还没有任何可用的知识图谱版本",
-                          suggested_action="先调用 build_knowledge_graph 完成一次构图",
-                          kg_version=None, available=[])
+            raise KGError("GRAPH_NOT_READY", "还没有通过校验的知识图谱版本",
+                          suggested_action="先调用 build_knowledge_graph 完成一次构图；"
+                          "若已受理，请带上返回的 kg_version 查询",
+                          kg_version=None,
+                          available=[entry.get("kg_version") for entry in entries])
     else:
         version = str(kg_version)
 
@@ -174,8 +161,7 @@ def _failed_block(version, entry, manifest, task_status):
     failed_checks = (block.get("validation") or {}).get("failed_checks") or []
     if not failed_checks:
         error = _task_error(task_status) or {}
-        details = error.get("details") or {}
-        failed_checks = list(details.get("failed_checks") or [])
+        failed_checks = list(_error_details(error).get("failed_checks") or [])
     block["validation"] = {
         "status": "failed",
         "checks": list((block.get("validation") or {}).get("checks") or []),
@@ -197,6 +183,20 @@ def _task_error(task_status):
     return None
 
 
+def _error_details(error):
+    """把任务状态里的错误整理成契约的 `details`。
+
+    工作进程写失败状态时把 `KGError.details` 的键**平铺**进错误记录（`failed_checks` 等
+    直接在顶层），而契约要求放在 `details` 下；这里两种形态都收。
+    """
+    details = dict((error or {}).get("details") or {})
+    for key in ("failed_checks", "phase", "task_id", "field", "expected", "actual",
+                "available", "param", "model_id"):
+        if key in (error or {}) and key not in details:
+            details[key] = error[key]
+    return details
+
+
 def _status_of(entry, task_status, manifest):
     task_value = (task_status or {}).get("status")
     if task_value:
@@ -210,7 +210,7 @@ def _status_of(entry, task_status, manifest):
     return "queued"
 
 
-def _task_fields(version, status_value, task_status, entry):
+def _task_fields(version, status_value, task_status):
     task_status = task_status or {}
     stage = task_status.get("stage")
     if not stage:
@@ -234,7 +234,7 @@ def _task_fields(version, status_value, task_status, entry):
         fields["error"] = {
             "code": error.get("code"),
             "message": error.get("message"),
-            "details": error.get("details") or {},
+            "details": _error_details(error),
         }
     return fields
 
@@ -275,7 +275,7 @@ def kg_status(repo_root, kg_version=None):
         "kg_status": block,
         "artifacts": _status_artifacts(repo_root, version),
     }
-    payload.update(_task_fields(version, status_value, task_status, entry))
+    payload.update(_task_fields(version, status_value, task_status))
     return payload
 
 

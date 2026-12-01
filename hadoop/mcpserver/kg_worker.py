@@ -68,13 +68,25 @@ def _run(args):
     state = {"stage": "load_data"}
 
     def progress(stage, **fields):
-        """核心回调：写阶段与进度；认不出的阶段保持当前进度，只更新说明。"""
-        index = spec.STAGES.index(stage) if stage in spec.STAGES else spec.STAGES.index(state["stage"])
-        state["stage"] = stage if stage in spec.STAGES else state["stage"]
-        percent = int(round(100.0 * index / (len(spec.STAGES) - 1)))
-        extra = {key: value for key, value in fields.items() if value is not None}
-        _write(rt, task_id, state["stage"], status="running",
-               progress_percent=percent, **extra)
+        """核心回调：写阶段与进度；认不出的阶段保持当前进度，只更新说明。
+
+        写状态是**观测**，不是构图的一部分：写失败时把原因打到标准错误并继续构图，
+        不能让一次进度写入把已经算完的图谱判成失败（实测踩到过一次类似的顺序问题）。
+        """
+        try:
+            index = spec.STAGES.index(stage) if stage in spec.STAGES else spec.STAGES.index(state["stage"])
+            state["stage"] = stage if stage in spec.STAGES else state["stage"]
+            percent = int(round(100.0 * index / (len(spec.STAGES) - 1)))
+            # 进度百分比由这里按阶段序号算，核心回调里若也带了同名键就去掉，
+            # 否则重复传参会直接报 TypeError（实测踩到）。
+            extra = {key: value for key, value in fields.items()
+                     if value is not None and key not in ("progress_percent", "stage", "status")}
+            _write(rt, task_id, state["stage"], status="running",
+                   progress_percent=percent, **extra)
+        except Exception as exc:                   # noqa: BLE001 —— 观测失败不影响构图
+            sys.stderr.write("写构图进度失败（已忽略，构图继续）：%s: %s\n"
+                             % (type(exc).__name__, exc))
+            sys.stderr.flush()
 
     from kg import api
     from kg.errors import KGError

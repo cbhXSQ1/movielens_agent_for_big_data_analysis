@@ -319,7 +319,13 @@ def build_nodes(source, kg_version, t1, high_rating_threshold):
     （训练期用户/电影集合、每实体计数、类型成员与悬空用户）。
     """
     tables = source["ratings"]
+    # 只让"三表里登记过的实体"进入节点：评分里出现未登记的用户/电影属于缺端点，
+    # 由 validate 阶段写进隔离清单，不能凭一条评分就凭空造出节点。
+    known_users = np.asarray(sorted(source["users"]), dtype=np.int64)
+    known_movies = np.asarray(sorted(source["movies"]), dtype=np.int64)
     train = tables["ts"] <= t1
+    train &= np.isin(tables["user"], known_users)
+    train &= np.isin(tables["movie"], known_movies)
     user_ids = tables["user"][train]
     movie_ids = tables["movie"][train]
     ratings = tables["rating"][train]
@@ -473,6 +479,7 @@ def build_edges(source, node_info, kg_version, t1, high_rating_threshold):
     `is_high` 标出达到阈值的边；`belongs` 只给训练期有评分的电影建边，权重 `1/|genres|`。
     """
     tables = source["ratings"]
+    # 时间边界在这里先落一次；缺端点的边留给 validate 阶段隔离（不在这里悄悄丢掉）。
     train = tables["ts"] <= t1
     user_ids = tables["user"][train]
     movie_ids = tables["movie"][train]

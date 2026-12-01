@@ -587,9 +587,8 @@ def _write_tsv(path, columns, rows):
 
 def _write_rated(path, rated, kg_version):
     _ensure_parent(path)
-    columns = store.RATED_COLUMNS
     with io.open(path, "w", encoding="utf-8", newline="\n") as handle:
-        handle.write("\t".join(columns) + "\n")
+        handle.write("\t".join(store.RATED_COLUMNS) + "\n")
         users = rated["user_id"]
         movies = rated["movie_id"]
         ratings = rated["rating"]
@@ -681,9 +680,33 @@ def run(repo_root, ctx=None, task_id=None, data_version=None, cluster_model_id=N
 
     `task_id` 由调用方传入并与 `kg_version` 同值；未传时现生成一个（直接调用本模块时用）。
     `ctx` 只影响任务状态目录（由服务层写），本模块不读它。
+
+    失败时除了抛 `KGError`，还会把索引里已受理的 `queued` 条目回填成 `failed`
+    （`ready=false`、`manifest_hash` 保持为空），避免版本列表永远停在"排队"。
     """
-    started_at = _now_iso()
     kg_version = str(task_id) if task_id else ids.new_kg_version()
+    try:
+        return _build(repo_root, kg_version, ctx=ctx, data_version=data_version,
+                      cluster_model_id=cluster_model_id,
+                      reduction_model_id=reduction_model_id,
+                      projection_params=projection_params, tag=tag, progress=progress)
+    except Exception:
+        _mark_failed(repo_root, kg_version)
+        raise
+
+
+def _mark_failed(repo_root, kg_version):
+    """终态回填失败状态；索引里没有这个版本时什么也不做（直接调用本模块的测试场景）。"""
+    try:
+        ki.patch_kg_version(repo_root, kg_version, status="failed", ready=False)
+    except (OSError, ValueError):
+        pass
+
+
+def _build(repo_root, kg_version, ctx=None, data_version=None,
+           cluster_model_id=None, reduction_model_id=None, projection_params=None,
+           tag=None, progress=None):
+    started_at = _now_iso()
     version = str(data_version or spec.DEFAULT_DATA_VERSION)
     if tag is not None and len(str(tag)) > 64:
         raise KGError("USAGE", "tag 最长 64 字符，收到 %d 个字符" % len(str(tag)),
