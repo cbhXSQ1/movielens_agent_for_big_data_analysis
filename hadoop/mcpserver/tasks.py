@@ -342,6 +342,9 @@ def _stage_list_for(rt, status):
     用清洗阶段去算，认不出的阶段名会被算成序号 0，中止时进度就"退回起点"了。
     """
     task_type = status.get("task_type") or "full"
+    if task_type == "knowledge_graph":
+        from kg import spec as kg_spec
+        return kg_spec.STAGES
     if task_type in ML_TASK_TYPES:
         from .ml import ML_STAGES
         return ML_STAGES
@@ -409,6 +412,28 @@ def _matches_driver_run(argv, tid):
     return False
 
 
+def _matches_kg_worker(argv, tid):
+    """命令行是否正是本服务拉起的**构图工作进程**。
+
+    与 `_matches_ml_worker` 同一套三条判定：解释器是 python、参数里有构图工作进程的
+    模块名、`--task-id` 取值正是本任务编号。构图是这一轮唯一的长任务，取消必须认得出它，
+    否则第一步就跑不动。
+    """
+    if not argv:
+        return False
+    if "python" not in os.path.basename(argv[0]).lower():
+        return False
+    tokens = [os.path.basename(token) for token in argv]
+    if "mcpserver.kg_worker" not in argv and "kg_worker.py" not in tokens:
+        return False
+    for index, token in enumerate(argv):
+        if token == "--task-id" and index + 1 < len(argv) and argv[index + 1] == tid:
+            return True
+        if token == "--task-id=%s" % tid:
+            return True
+    return False
+
+
 def _matches_ml_worker(argv, tid):
     """命令行是否正是本服务拉起的**机器学习工作进程**。
 
@@ -457,7 +482,8 @@ def _find_driver_processes(tid):
         if pid == me:
             continue
         argv = _read_cmdline(pid)
-        if _matches_driver_run(argv, tid) or _matches_ml_worker(argv, tid):
+        if (_matches_driver_run(argv, tid) or _matches_ml_worker(argv, tid)
+                or _matches_kg_worker(argv, tid)):
             found.append(pid)
     return sorted(found)
 

@@ -27,8 +27,9 @@
 
 ## 主题版的两处口径（契约没有写死到唯一解的部分）
 
-* `topic` 允许逗号分隔多个类型。`candidate_scope="topic"` 按契约"该类型成员"取
-  **第一个**主题的成员；`candidate_scope="mixed"` 取所列主题成员的并集。只有一个
+* `topic` 允许逗号分隔多个类型。`candidate_scope="topic"` 与 `"mixed"` 都取所列主题
+  成员的并集：只取第一个主题会把用户点名的其余主题丢掉，属于静默缩小候选集。两者在
+  单主题时完全一致，多主题时一致；保留两个取值是为了与契约的参数表对齐。只有一个
   主题时两者相同。
 * 种子来源有三种（topic / seed_movies / user_id），每种来源先在自己内部归一化，
   再按"来源等权"相加；一个来源里列了多个主题时，各主题的归一化分布在该来源内部
@@ -728,7 +729,12 @@ def topic_pagerank(repo_root, topic=None, seed_movies=None, user_id=None,
                 member_set.update(genre_members[name])
             candidate_ids = sorted(member_set, key=_sort_key)
         else:                            # 该主题（第一个主题）的成员
-            candidate_ids = sorted(genre_members[topics[0]], key=_sort_key)
+            # 多主题时取所列主题成员的并集：只取第一个主题会把用户点名的其余主题丢掉，
+            # 那属于静默缩小候选集。单主题时并集即该主题本身。
+            member_set = set()
+            for name in topics:
+                member_set.update(genre_members[name])
+            candidate_ids = sorted(member_set, key=_sort_key)
     else:
         candidate_ids = sorted(graph["training_movies"], key=_sort_key)
 

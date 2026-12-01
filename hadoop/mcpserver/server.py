@@ -386,6 +386,8 @@ def health_payload(ctx, cfg=None, started_ts=None):
             "download_task": DOWNLOAD_TASK_ROUTE,
             "download_published": DOWNLOAD_PUBLISHED_SHAPE,
             "download_model": DOWNLOAD_MODEL_ROUTE,
+            "download_kg": DOWNLOAD_KG_ROUTE,
+            "download_kg_result": DOWNLOAD_KG_RESULT_ROUTE,
             "auth": "除健康检查外，一律需要请求头 Authorization: Bearer <口令>",
         },
     }
@@ -641,6 +643,9 @@ DOWNLOAD_PUBLISHED_SHAPE = "/download/published/{data_version}/{table}"
 #: 模型产物下载：模型编号 + 模型目录内的相对路径（可多级）。
 #: 形状与数据契约 §4.1 一致，对端按它接线。
 DOWNLOAD_MODEL_ROUTE = "/download/model/{model_id}/{path:path}"
+#: 图谱目录文件与分析结果目录文件的下载入口（契约 §6）。
+DOWNLOAD_KG_ROUTE = "/download/kg/{kg_version}/{path:path}"
+DOWNLOAD_KG_RESULT_ROUTE = "/download/kg-result/{result_id}/{path:path}"
 
 #: 数据版本允许的字符形状：字母或数字开头，其后字母数字与 `.` `_` `-`，最长 64。
 #: 这一条是"不把用户字符串拼进命令"的第一道闸：路径分隔符、上级跳转、空白、
@@ -895,6 +900,14 @@ def published_file_size(ctx, hdfs_path):
         % hdfs_path, path=hdfs_path, stderr=(err or "").strip()[-500:] or None)
 
 
+def _kg_media_type(path):
+    """按扩展名给媒体类型：契约 §6 表里逐项规定了 json/jsonl/csv/tsv/md/sha256/npz。"""
+    from kg import artifacts
+
+    kind = artifacts.kind_of(path)
+    return artifacts.mime_of(kind)
+
+
 def stream_local_file(path, chunk_size=STREAM_CHUNK_BYTES):
     """把本地文件按块读出来（生成器：一次只在内存里放一块）。"""
     with open(path, "rb") as handle:
@@ -1036,7 +1049,39 @@ def register_download_routes(server, cfg, ctx):
             media_type="application/octet-stream",
             headers=attachment_headers(filename, size))
 
+    def kg_file(request):
+        from . import kg as kg_handlers
+
+        try:
+            _download_host_guard(request, cfg)
+            kg_version = request.path_params.get("kg_version")
+            relpath = request.path_params.get("path")
+            target, size = kg_handlers.downloadable_kg_file(ctx, kg_version, relpath)
+        except contract.StructuredError as exc:
+            return download_error_response(exc)
+        return StreamingResponse(
+            stream_local_file(target),
+            media_type=_kg_media_type(target),
+            headers=attachment_headers(os.path.basename(target), size))
+
+    def kg_result_file(request):
+        from . import kg as kg_handlers
+
+        try:
+            _download_host_guard(request, cfg)
+            result_id = request.path_params.get("result_id")
+            relpath = request.path_params.get("path")
+            target, size = kg_handlers.downloadable_kg_result_file(ctx, result_id, relpath)
+        except contract.StructuredError as exc:
+            return download_error_response(exc)
+        return StreamingResponse(
+            stream_local_file(target),
+            media_type=_kg_media_type(target),
+            headers=attachment_headers(os.path.basename(target), size))
+
     server.custom_route(DOWNLOAD_TASK_ROUTE, ["GET"], name="download_task")(task_file)
+    server.custom_route(DOWNLOAD_KG_ROUTE, ["GET"], name="download_kg")(kg_file)
+    server.custom_route(DOWNLOAD_KG_RESULT_ROUTE, ["GET"], name="download_kg_result")(kg_result_file)
     server.custom_route(DOWNLOAD_MODEL_ROUTE, ["GET"], name="download_model")(model_file)
     server.custom_route(DOWNLOAD_PUBLISHED_ROUTE, ["GET"], name="download_published")(published_file)
     return download_routes()

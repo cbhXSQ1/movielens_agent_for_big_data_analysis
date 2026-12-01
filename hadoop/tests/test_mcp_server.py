@@ -252,7 +252,8 @@ class HealthTest(unittest.TestCase):
     #: 任何业务数据（任务编号、计数、分数、文件内容）都不许出现 ——
     #: 这条道路不需要口令，它就是"不用口令能看到什么"的上限。
     ALLOWED_ENDPOINT_KEYS = {"protocol", "health", "download_task",
-                             "download_published", "download_model", "auth"}
+                             "download_published", "download_model",
+                             "download_kg", "download_kg_result", "auth"}
 
     def test_payload_is_minimal_and_carries_contract_version(self):
         cfg = dict(srv.DEFAULT_CONFIG)

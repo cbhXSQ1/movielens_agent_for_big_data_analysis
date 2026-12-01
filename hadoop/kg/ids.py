@@ -102,8 +102,16 @@ def r1(value):
 
 
 def sci2(value):
-    """residual：两位有效数字的科学计数法字符串（契约要求成品形状）。"""
-    return "%.2e" % float(value)
+    """residual：两位有效数字的数值。
+
+    契约 §0 要求"两位有效数字的科学计数法"，契约示例里是 JSON 数字（`9.14e-13`）。
+    JSON 数字本身不带格式，因此这里取**两位有效数字后的浮点数**：既能满足精度要求，
+    又与示例的类型一致。需要显示成科学计数法的字符串时由前端按数值格式化。
+    """
+    number = float(value)
+    if number == 0 or not (abs(number) < float("inf")):
+        return number
+    return float("%.2g" % number)
 
 
 def index_by_id(items, key):

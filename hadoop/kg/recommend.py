@@ -579,18 +579,21 @@ def _cf_path(uid, neighbor_id, common_movie, target_movie, user_common_edge,
     }
 
 
-def _rating_maps(rated):
-    """`(用户, 电影) → 边` 与 `用户 → {电影: 边}` 两份索引。"""
-    pair = {}
+def _ratings_for_users(rated, user_ids, user_index):
+    """只给需要的用户建 `{电影: 边}` 索引（目标用户与邻居），避免为全部评分建大字典。
+
+    真实数据有 97 万条评分边，给每条边建一份 `(用户,电影) → 边` 的字典会多占上百 MB；
+    证据只需要目标用户与至多 `neighbor_k` 个邻居的评分，因此先筛人再建表。
+    """
+    needed = {value for value in user_ids if value in user_index}
     by_user = {}
     for edge in rated:
         uid = _node_number(edge.get("src"))
         mid = _node_number(edge.get("dst"))
-        if uid is None or mid is None:
+        if uid is None or mid is None or uid not in needed:
             continue
-        pair[(uid, mid)] = edge
         by_user.setdefault(uid, {})[mid] = edge
-    return pair, by_user
+    return by_user
 
 
 def _best_common_movie(uid, neighbor_id, by_user):
@@ -1116,7 +1119,8 @@ def user_cf(repo_root, user_id, top_n=DEFAULT_TOP_N, neighbor_k=DEFAULT_NEIGHBOR
                      key=lambda position: (-ids.r6(predicted[position]),
                                            candidate_ids[position]))[:top_n]
 
-    rating_lookup, rating_by_user = _rating_maps(rated)
+    evidence_users = {uid} | {user_ids[position] for position in neighbors}
+    by_user = _ratings_for_users(rated, evidence_users, user_index)
     neighbors_block = [{
         "user_id": str(user_ids[position]),
         "similarity": ids.r6(similarity[position]),
@@ -1143,8 +1147,7 @@ def user_cf(repo_root, user_id, top_n=DEFAULT_TOP_N, neighbor_k=DEFAULT_NEIGHBOR
             "neighbor_contribution": ids.r6(predicted_value - baseline_value),
             "evidence": _cf_evidence(
                 uid, mid, movie, neighbors, similarity, common, user_ids,
-                movie_index, rating_lookup, rating_by_user, movie_table, mu, b_u,
-                b_i, threshold),
+                movie_index, by_user, movie_table, mu, b_u, b_i, threshold),
         })
 
     movie_counts = _movie_rating_counts(rated)
@@ -1167,14 +1170,13 @@ def user_cf(repo_root, user_id, top_n=DEFAULT_TOP_N, neighbor_k=DEFAULT_NEIGHBOR
 
 
 def _cf_evidence(uid, mid, movie, neighbors, similarity, common, user_ids,
-                 movie_index, rating_lookup, rating_by_user, movie_table, mu,
-                 b_u, b_i, threshold):
+                 movie_index, by_user, movie_table, mu, b_u, b_i, threshold):
     """一部候选电影的证据：相似邻居、共同评分数与路径（契约 §4.4/§4.5）。"""
     column = movie_index[mid]
     rows = []
     for position in neighbors:
         neighbor_id = user_ids[position]
-        edge = rating_lookup.get((neighbor_id, mid))
+        edge = (by_user.get(neighbor_id) or {}).get(mid)
         if edge is None:
             continue
         deviation = (float(edge.get("rating") or 0.0) - mu
@@ -1198,16 +1200,16 @@ def _cf_evidence(uid, mid, movie, neighbors, similarity, common, user_ids,
     for item in sorted(rows, key=lambda value: (-value["weighted"],
                                                 value["user_id"]))[:3]:
         neighbor_id = item["user_id"]
-        common_movie_id = _best_common_movie(uid, neighbor_id, rating_by_user)
+        common_movie_id = _best_common_movie(uid, neighbor_id, by_user)
         if common_movie_id is None:
             continue
         common_movie = movie_table.get(common_movie_id)
         if common_movie is None:
             continue
         path = _cf_path(uid, neighbor_id, common_movie, movie,
-                        rating_by_user[uid][common_movie_id],
-                        rating_by_user[neighbor_id][common_movie_id],
-                        rating_lookup[(neighbor_id, mid)], threshold)
+                        by_user[uid][common_movie_id],
+                        by_user[neighbor_id][common_movie_id],
+                        by_user[neighbor_id][mid], threshold)
         path["contribution"] = ids.r6(item["weighted"])
         paths.append(path)
     return {"neighbors": evidence_neighbors, "common_items": common_items,

@@ -729,7 +729,7 @@ def _resource(started_at):
     peak = _peak_memory_mb()
     note = ("由虚拟机 /proc 读取进程峰值内存" if peak is not None
             else "当前环境不提供进程峰值内存")
-    return {"run_seconds": round(time.time() - started_at, 3),
+    return {"run_seconds": round(time.time() - started_at, 4),
             "peak_memory_mb": peak,
             "resource_note": note}
 
@@ -763,6 +763,7 @@ def _publish(repo_root, block, manifest):
     }
     payload = {
         "task_type": GRAPH_MINING,
+        "status": "succeeded",
         "result_id": result_id,
         "kg_version": block["kg_version"],
         "data_version": block["data_version"],
@@ -786,6 +787,7 @@ def _publish(repo_root, block, manifest):
         "data_version": block["data_version"],
         "params_hash": block["params_hash"],
         "params": block["params"],
+        "status": "succeeded",
         "created_at": _utc_now(),
         "metrics_summary": summary,
     })

@@ -27,10 +27,16 @@ DEFAULT_DATA_VERSION = "ml1m-clean-v1"
 
 # ---- 节点与编号 ----
 
+#: 节点编号前缀（拼进 `u:1` 这种编号里）。
 NODE_USER = "u"
 NODE_MOVIE = "m"
 NODE_GENRE = "g"
-ENTITY_TYPES = ("user", "movie", "genre")
+#: 实体类型名（工具参数、结果字段里用的取值）。与上面的前缀不是一回事：
+#: `node_id()` 要的是类型名，前缀由它内部查表得到。
+ENTITY_USER = "user"
+ENTITY_MOVIE = "movie"
+ENTITY_GENRE = "genre"
+ENTITY_TYPES = (ENTITY_USER, ENTITY_MOVIE, ENTITY_GENRE)
 _TYPE_TO_PREFIX = {"user": NODE_USER, "movie": NODE_MOVIE, "genre": NODE_GENRE}
 
 KG_VERSION_PREFIX = "kg-"
