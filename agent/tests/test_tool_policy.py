@@ -31,11 +31,15 @@ class TestPolicyTable(unittest.TestCase):
     def test_read_only_tools_are_the_read_side(self):
         read_only = sorted(n for n, r in POLICY.items() if r.get("read_only"))
         self.assertEqual(
-            ["describe_capabilities", "get_job_counters", "get_job_logs",
-             "get_report", "get_samples", "get_scheduler_state",
-             "get_scheme_content", "get_task_result", "get_task_status",
-             "health_check", "list_published_versions", "list_raw_datasets",
-             "list_schemes", "list_task_files", "list_tasks", "read_task_file",
+            ["describe_capabilities", "get_graph_evidence", "get_graph_subgraph",
+             "get_job_counters", "get_job_logs", "get_kg_status", "get_report",
+             "get_samples", "get_scheduler_state", "get_scheme_content",
+             "get_task_result", "get_task_status", "health_check",
+             "list_kg_versions", "list_published_versions", "list_raw_datasets",
+             "list_schemes", "list_task_files", "list_tasks",
+             "mine_communities_kmeans", "mine_communities_modularity",
+             "rank_movies_pagerank", "rank_movies_topic_pagerank",
+             "read_task_file", "recommend_content_tfidf", "recommend_user_cf",
              "validate_config", "wait_for_task"], read_only)
 
     def test_raw_prereq_on_demo_and_start(self):

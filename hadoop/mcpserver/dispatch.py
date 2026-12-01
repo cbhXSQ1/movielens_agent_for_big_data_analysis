@@ -191,6 +191,25 @@ def validate_args(tool, args):
             out[name] = value
         elif param["type"] == "int":
             out[name] = _coerce_int(param, value)
+        elif param["type"] == "number":
+            # 小数参数：整数也收（JSON 里 1 与 1.0 是同一个数），布尔拒绝，
+            # 上下界按闭区间判；字符串数字按浮点解析，解析不了就给参数错误。
+            if isinstance(value, bool):
+                raise StructuredError(CODE_USAGE, "%s 需要数值，收到布尔值" % name, param=name)
+            try:
+                number = float(value)
+            except (TypeError, ValueError):
+                raise StructuredError(CODE_USAGE, "%s 需要数值，收到 %r" % (name, value),
+                                      param=name)
+            if param.get("minimum") is not None and number < param["minimum"]:
+                raise StructuredError(
+                    CODE_USAGE, "%s 不能小于 %s，收到 %s" % (name, param["minimum"], number),
+                    param=name)
+            if param.get("maximum") is not None and number > param["maximum"]:
+                raise StructuredError(
+                    CODE_USAGE, "%s 不能大于 %s，收到 %s" % (name, param["maximum"], number),
+                    param=name)
+            out[name] = number
         elif param["type"] == "bool":
             out[name] = _coerce_bool(param, value)
         elif param["type"] == "object":
@@ -215,7 +234,7 @@ def validate_args(tool, args):
 
 
 #: 需要做"单层目录名"形状校验的参数（执行侧会把它们直接拼进路径）。
-_TASK_ID_PARAMS = ("task_id", "from_task", "model_id")
+_TASK_ID_PARAMS = ("task_id", "from_task", "model_id", "kg_version", "result_id")
 #: 需要做"纯文件名"形状校验的参数（方案文件名）。
 _PLAIN_NAME_PARAMS = ("name",)
 

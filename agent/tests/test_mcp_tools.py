@@ -19,14 +19,14 @@ from agent import tool_specs, mcp_tools  # noqa: E402
 
 class TestRemoteToolSpecs(unittest.TestCase):
     def test_remote_tool_count_and_source(self):
-        self.assertEqual(30, len(mcp_tools.REMOTE_TOOL_SPECS))
+        self.assertEqual(41, len(mcp_tools.REMOTE_TOOL_SPECS))
         for name, spec in mcp_tools.REMOTE_TOOL_SPECS.items():
             with self.subTest(tool=name):
                 self.assertEqual("mcp", spec["source"])
                 self.assertEqual(name, spec["name"])
 
     def test_remote_tool_names(self):
-        self.assertEqual(30, len(mcp_tools.remote_tool_names()))
+        self.assertEqual(41, len(mcp_tools.remote_tool_names()))
         self.assertEqual(tuple(mcp_tools.REMOTE_TOOL_SPECS.keys()),
                          mcp_tools.remote_tool_names())
 

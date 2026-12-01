@@ -95,7 +95,11 @@ def read_edges(repo_root, kg_version, relation):
 
 
 def read_clusters(repo_root, kg_version):
-    """读用户群体派生文件；返回 {用户编号: 记录}。文件缺失时给空字典。"""
+    """读用户群体派生文件；返回 {用户编号（整数）: 记录}。文件缺失时给空字典。
+
+    键统一成整数，与 `read_coords` 一致 —— 两处一个用整数、一个用字符串，
+    调用方每次都要写"两种都试"的兼容代码，属于接缝没定好。
+    """
     path = _kg_path(repo_root, kg_version, spec.DERIVED_CLUSTERS)
     return _read_tsv_indexed(path, CLUSTER_COLUMNS, "user_id")
 
@@ -136,5 +140,6 @@ def _read_tsv_indexed(path, columns, key):
             if not line:
                 continue
             row = {name: _coerce(name, value) for name, value in zip(columns, line.split("\t"))}
-            out[row[key]] = row
+            key_value = row[key]
+            out[int(key_value) if str(key_value).lstrip("-").isdigit() else key_value] = row
     return out

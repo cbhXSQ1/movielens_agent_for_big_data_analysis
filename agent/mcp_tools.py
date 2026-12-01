@@ -16,6 +16,7 @@ PARAM_INT = "int"
 PARAM_BOOL = "bool"
 PARAM_ENUM = "enum"
 PARAM_OBJECT = "object"
+PARAM_NUMBER = "number"
 
 #: 远端参数类型 → JSON Schema 类型。
 _JSON_TYPE = {
@@ -24,6 +25,7 @@ _JSON_TYPE = {
     PARAM_BOOL: "boolean",
     PARAM_ENUM: "string",
     PARAM_OBJECT: "object",
+    PARAM_NUMBER: "number",
 }
 
 
@@ -375,7 +377,185 @@ REMOTE_TOOL_SPECS = {
             _param("model_id", PARAM_STRING,
                    "模型编号；不存在返回 MODEL_NOT_FOUND。", required=True),
         ), False, 1),
-}
+
+
+    # ---- 迭代三 · 知识图谱（构图与状态、推荐、图挖掘、链接、查询）----
+    "build_knowledge_graph": _tool(
+        "build_knowledge_graph",
+        "构图、校验与登记：读取发布区三表，写入用户、电影、类型三类节点与两类边，挂上聚类群体与降维坐标，校验后登记图谱版本。异步受理，立即返回图谱版本编号。",
+        (
+            _param("data_version", PARAM_STRING,
+                   "数据版本。缺省取发布区当前版本。"),
+            _param("cluster_model_id", PARAM_STRING,
+                   "聚类模型编号，供用户派生属性使用。缺省取最近一次聚类模型。"),
+            _param("reduction_model_id", PARAM_STRING,
+                   "降维模型编号，供用户坐标使用。缺省取最近一次降维模型。"),
+            _param("projection_params", PARAM_OBJECT,
+                   "投影参数（键值对），键与范围见图谱参数配置。缺省取配置登记值。"),
+            _param("tag", PARAM_STRING,
+                   "任务标签，便于人辨认，不影响计算。"),
+        ), True, 60),
+    "get_kg_status": _tool(
+        "get_kg_status",
+        "查询某个图谱版本的状态、计数、覆盖、校验结论与三份投影的参数。缺省查最近一次通过校验的版本。",
+        (
+            _param("kg_version", PARAM_STRING,
+                   "图谱版本编号，形如 kg-20261201-120000-a1b2。缺省取最近一次通过校验的版本。"),
+        ), False, 1),
+    "list_kg_versions": _tool(
+        "list_kg_versions",
+        "列出已登记的图谱版本与最近一次通过校验的版本。",
+        (), False, 1),
+    "recommend_content_tfidf": _tool(
+        "recommend_content_tfidf",
+        "按电影的类型与标题构建文档画像，用余弦相似度推荐电影，并给出共享词与来源电影作为依据。",
+        (
+            _param("user_id", PARAM_STRING,
+                   "用户编号。", required=True),
+            _param("top_n", PARAM_INT,
+                   "返回条数。", default=10, minimum=1, maximum=50),
+            _param("exclude_movie_ids", PARAM_STRING,
+                   "要排除的电影编号，英文逗号分隔，最多 200 个。"),
+            _param("kg_version", PARAM_STRING,
+                   "图谱版本编号，形如 kg-20261201-120000-a1b2。缺省取最近一次通过校验的版本。"),
+        ), False, 2),
+    "recommend_user_cf": _tool(
+        "recommend_user_cf",
+        "按用户之间的口味相似度推荐电影，给出相似用户与共同评分作为依据。",
+        (
+            _param("user_id", PARAM_STRING,
+                   "用户编号。", required=True),
+            _param("top_n", PARAM_INT,
+                   "返回条数。", default=10, minimum=1, maximum=50),
+            _param("neighbor_k", PARAM_INT,
+                   "参与预测的邻居个数。", default=30, minimum=5, maximum=200),
+            _param("min_common", PARAM_INT,
+                   "共同评分下限，低于此值的用户对不参与。", default=5, minimum=1, maximum=50),
+            _param("exclude_movie_ids", PARAM_STRING,
+                   "要排除的电影编号，英文逗号分隔，最多 200 个。"),
+            _param("kg_version", PARAM_STRING,
+                   "图谱版本编号，形如 kg-20261201-120000-a1b2。缺省取最近一次通过校验的版本。"),
+        ), False, 5),
+    "mine_communities_modularity": _tool(
+        "mine_communities_modularity",
+        "在电影相似度图上做模块度最大化的社区划分，给出社区规模、代表电影与自动标签，并给出代表性子图。",
+        (
+            _param("resolution", PARAM_NUMBER,
+                   "分辨率参数，调大时社区变多、每个社区变小。", default=1.0, minimum=0.1, maximum=5.0),
+            _param("min_size", PARAM_INT,
+                   "社区规模下限，小于该值的社区并入相邻社区。", default=2, minimum=1, maximum=1000),
+            _param("target_movie_id", PARAM_STRING,
+                   "目标电影编号，给出该电影所属社区。"),
+            _param("target_community_id", PARAM_INT,
+                   "目标社区编号，给出该社区摘要。", minimum=0),
+            _param("subgraph_scope", PARAM_ENUM,
+                   "子图取法：规模前五个社区，或只取目标社区。", default='top', values=('top', 'target')),
+            _param("kg_version", PARAM_STRING,
+                   "图谱版本编号，形如 kg-20261201-120000-a1b2。缺省取最近一次通过校验的版本。"),
+        ), False, 10),
+    "mine_communities_kmeans": _tool(
+        "mine_communities_kmeans",
+        "在电影相似度图上做 K-Means 社区划分，给出社区规模、代表电影、轮廓系数与代表性子图。",
+        (
+            _param("k", PARAM_INT,
+                   "社区数量。", required=True, minimum=2, maximum=50),
+            _param("similarity", PARAM_ENUM,
+                   "相似度取法：只用结构相似度，或叠加类型属性相似度。", default='structure', values=('structure', 'structure_attribute')),
+            _param("attr_weight", PARAM_NUMBER,
+                   "类型属性相似度的权重，叠加模式时生效。", default=0.7, minimum=0.0, maximum=1.0),
+            _param("min_size", PARAM_INT,
+                   "社区规模下限。", default=2, minimum=1, maximum=1000),
+            _param("max_iter", PARAM_INT,
+                   "迭代上限。", default=300, minimum=50, maximum=2000),
+            _param("n_init", PARAM_INT,
+                   "初始化次数，取组内平方和最小的一组。", default=10, minimum=1, maximum=50),
+            _param("random_state", PARAM_INT,
+                   "随机种子。", default=42, minimum=0, maximum=2147483647),
+            _param("target_movie_id", PARAM_STRING,
+                   "目标电影编号，给出该电影所属社区。"),
+            _param("target_community_id", PARAM_INT,
+                   "目标社区编号，给出该社区摘要。", minimum=0),
+            _param("subgraph_scope", PARAM_ENUM,
+                   "子图取法：规模前五个社区，或只取目标社区。", default='top', values=('top', 'target')),
+            _param("kg_version", PARAM_STRING,
+                   "图谱版本编号，形如 kg-20261201-120000-a1b2。缺省取最近一次通过校验的版本。"),
+        ), False, 10),
+    "rank_movies_pagerank": _tool(
+        "rank_movies_pagerank",
+        "在用户、电影、类型三类节点组成的图上做随机游走，按电影节点的质量占比排序。",
+        (
+            _param("damping", PARAM_NUMBER,
+                   "阻尼系数，继续沿边走的质量比例。", default=0.85, minimum=0.5, maximum=0.95),
+            _param("tolerance", PARAM_NUMBER,
+                   "收敛容差，相邻两轮残差小于该值时停止。", default=1e-12, minimum=1e-15, maximum=1e-06),
+            _param("max_iter", PARAM_INT,
+                   "迭代上限。", default=300, minimum=50, maximum=1000),
+            _param("top_k", PARAM_INT,
+                   "返回条数。", default=20, minimum=1, maximum=200),
+            _param("kg_version", PARAM_STRING,
+                   "图谱版本编号，形如 kg-20261201-120000-a1b2。缺省取最近一次通过校验的版本。"),
+        ), False, 8),
+    "rank_movies_topic_pagerank": _tool(
+        "rank_movies_topic_pagerank",
+        "把随机跳转集中在种子集合上，按电影在候选集中的质量占比排序，并给出与全局排序的名次变化。",
+        (
+            _param("topic", PARAM_STRING,
+                   "主题（类型名），多个用英文逗号分隔，最多 5 个。"),
+            _param("seed_movies", PARAM_STRING,
+                   "种子电影编号，英文逗号分隔，最多 200 个。"),
+            _param("user_id", PARAM_STRING,
+                   "用户编号，种子取该用户训练期高评分电影。"),
+            _param("seed_mode", PARAM_ENUM,
+                   "类型种子的取法：全部成员，或按高评分次数取前若干。", default='all', values=('all', 'top_n')),
+            _param("seed_n", PARAM_INT,
+                   "按高评分次数取前若干部，种子取法为前若干时生效。", default=50, minimum=1, maximum=200),
+            _param("seed_weight", PARAM_ENUM,
+                   "种子权重：每个种子取 1，或按电影类型数取倒数。", default='uniform', values=('uniform', 'fractional')),
+            _param("candidate_scope", PARAM_ENUM,
+                   "候选集：主题成员，或多主题成员并集。", default='topic', values=('topic', 'mixed')),
+            _param("damping", PARAM_NUMBER,
+                   "阻尼系数。", default=0.85, minimum=0.5, maximum=0.95),
+            _param("tolerance", PARAM_NUMBER,
+                   "收敛容差。", default=1e-12, minimum=1e-15, maximum=1e-06),
+            _param("max_iter", PARAM_INT,
+                   "迭代上限。", default=300, minimum=50, maximum=1000),
+            _param("top_k", PARAM_INT,
+                   "返回条数。", default=20, minimum=1, maximum=200),
+            _param("kg_version", PARAM_STRING,
+                   "图谱版本编号，形如 kg-20261201-120000-a1b2。缺省取最近一次通过校验的版本。"),
+        ), False, 8),
+    "get_graph_evidence": _tool(
+        "get_graph_evidence",
+        "取一个实体的属性、入边与出边、以及用户的群体与坐标，作为推荐与排序结论的依据。",
+        (
+            _param("entity_type", PARAM_ENUM,
+                   "实体类型。", required=True, values=('user', 'movie', 'genre')),
+            _param("entity_id", PARAM_STRING,
+                   "原始编号或类型名。", required=True),
+            _param("limit", PARAM_INT,
+                   "每个方向返回的边数上限。", default=10, minimum=1, maximum=50),
+            _param("kg_version", PARAM_STRING,
+                   "图谱版本编号，形如 kg-20261201-120000-a1b2。缺省取最近一次通过校验的版本。"),
+        ), False, 1),
+    "get_graph_subgraph": _tool(
+        "get_graph_subgraph",
+        "按中心与深度取一张局部图，供图谱浏览；无中心时按加权度取节点。",
+        (
+            _param("center_entity_type", PARAM_ENUM,
+                   "中心实体类型。", values=('user', 'movie', 'genre')),
+            _param("center_entity_id", PARAM_STRING,
+                   "中心实体编号或类型名。"),
+            _param("node_types", PARAM_STRING,
+                   "保留的实体类型，英文逗号分隔，缺省三类全取。"),
+            _param("depth", PARAM_INT,
+                   "从中心出发的跳数。", default=2, minimum=1, maximum=2),
+            _param("node_limit", PARAM_INT,
+                   "节点数上限。", default=65, minimum=10, maximum=500),
+            _param("min_rating", PARAM_INT,
+                   "评分边下限，低于该评分的评分边不参与。", default=1, minimum=1, maximum=5),
+            _param("kg_version", PARAM_STRING,
+                   "图谱版本编号，形如 kg-20261201-120000-a1b2。缺省取最近一次通过校验的版本。"),
+        ), False, 2),}
 
 #: 本机专属能力（不来自远端）：只有快速演示清洗。
 LOCAL_ONLY_TOOLS = ("quick_clean_demo",)

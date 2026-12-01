@@ -400,6 +400,8 @@ def health_payload(ctx, cfg=None, started_ts=None):
 
 #: 参数类型 → 对外展示的 JSON Schema 类型名。
 SCHEMA_TYPES = {"string": "string", "int": "integer", "bool": "boolean", "enum": "string",
+                # 小数参数（例如阻尼系数、分辨率、容差）：对外展示成 JSON number
+                "number": "number",
                 # 对象参数（机器学习超参）：对外展示成 JSON 对象；运行时校验在分派层
                 "object": "object"}
 

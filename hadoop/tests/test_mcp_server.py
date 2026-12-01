@@ -831,7 +831,8 @@ class ServerShapeTest(unittest.TestCase):
             for param in spec["params"]:
                 prop = self._unwrap(props[param["name"]])
                 expected_type = {"string": "string", "int": "integer", "bool": "boolean",
-                                 "enum": "string", "object": "object"}[param["type"]]
+                                 "enum": "string", "object": "object",
+                                 "number": "number"}[param["type"]]
                 self.assertEqual(prop.get("type"), expected_type,
                                  "%s.%s 的类型不对" % (spec["name"], param["name"]))
                 if param["type"] == "enum":

@@ -38,6 +38,11 @@ EXPECTED_TOOLS = (
     "get_scheme_content",
     "train_classifier", "cluster_users", "reduce_dimensions",
     "predict_high_rating", "list_ml_models", "get_ml_model",
+    "build_knowledge_graph", "get_kg_status", "list_kg_versions",
+    "recommend_content_tfidf", "recommend_user_cf",
+    "mine_communities_modularity", "mine_communities_kmeans",
+    "rank_movies_pagerank", "rank_movies_topic_pagerank",
+    "get_graph_evidence", "get_graph_subgraph",
     "describe_capabilities", "wait_for_task",
     "cancel_task", "get_scheduler_state", "health_check",
 )

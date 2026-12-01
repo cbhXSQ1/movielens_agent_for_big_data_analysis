@@ -73,6 +73,19 @@ POLICY = {
     "predict_high_rating": {},
     "list_ml_models": {},
     "get_ml_model": {},
+    # 迭代三 知识图谱：构图占用远端执行位（由远端先行把关），本层不占本地任务锁；
+    # 三项查询与两项图谱查询都是只读，可并行。
+    "build_knowledge_graph": {},
+    "get_kg_status": {"read_only": True},
+    "list_kg_versions": {"read_only": True},
+    "recommend_content_tfidf": {"read_only": True},
+    "recommend_user_cf": {"read_only": True},
+    "mine_communities_modularity": {"read_only": True},
+    "mine_communities_kmeans": {"read_only": True},
+    "rank_movies_pagerank": {"read_only": True},
+    "rank_movies_topic_pagerank": {"read_only": True},
+    "get_graph_evidence": {"read_only": True},
+    "get_graph_subgraph": {"read_only": True},
 }
 
 #: v1.1 预留位（当前已空：两项已于 2026-09-30 转正）
