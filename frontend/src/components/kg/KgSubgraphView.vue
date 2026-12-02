@@ -1,8 +1,9 @@
 <script setup lang="ts">
 // FE-KG-6/7 · 子图双视图（spec §8）：
 // 默认三列（用户→电影→类型）；双击节点或抽屉按钮进入径向聚焦，双击中心/空白返回。
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { NSpin } from 'naive-ui'
+import { useConnectionStore } from '@/stores/connection'
 import { useKgStore } from '@/stores/kg'
 import { columnsLayout, radialLayout } from './kgLayout'
 import type { KgLayoutNode, KgRawEdge } from './kgLayout'
@@ -17,6 +18,7 @@ const props = defineProps<{
 const emit = defineEmits<{ evidence: [target: KgEvidenceTarget] }>()
 
 const kg = useKgStore()
+const connection = useConnectionStore()
 
 const mode = ref<'columns' | 'radial'>('columns')
 const focus = ref<KgEvidenceTarget | null>(null)
@@ -303,6 +305,27 @@ const columnHeaders = computed(() => {
 })
 
 const hasData = computed(() => layout.value.nodes.length > 0)
+
+// 构图成功后中栏要有“默认可见”的图：有版本且已连接时自动拉一次全局子图。
+// 每个版本只自动拉一次；用户主动重算/聚焦不受影响。
+let autoLoadedVersion: string | null = null
+async function autoLoadDefault(): Promise<void> {
+  const version = props.kgVersion
+  if (!connection.connected || !version || hasData.value) return
+  if (autoLoadedVersion === version) return
+  autoLoadedVersion = version
+  await recalc()
+}
+
+onMounted(() => {
+  void autoLoadDefault()
+})
+watch(
+  [() => props.kgVersion, () => connection.connected, hasData],
+  () => {
+    void autoLoadDefault()
+  },
+)
 
 defineExpose({ focusOn, exitFocus })
 </script>

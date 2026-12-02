@@ -16,6 +16,8 @@ export const useUiStore = defineStore('ui', () => {
   const resourcesSegment = ref<ResourcesSegment>('raw')
   /** 递增信号：请求壳层把左栏切到“资源”面板。 */
   const resourcesRequest = ref(0)
+  /** 递增信号：请求壳层把中栏切到“知识图谱”标签。 */
+  const kgTabRequest = ref(0)
 
   function openSettings(): void {
     settingsOpen.value = true
@@ -30,12 +32,18 @@ export const useUiStore = defineStore('ui', () => {
     resourcesRequest.value += 1
   }
 
+  function openKgTab(): void {
+    kgTabRequest.value += 1
+  }
+
   return {
     settingsOpen,
     resourcesSegment,
     resourcesRequest,
+    kgTabRequest,
     openSettings,
     closeSettings,
     openResources,
+    openKgTab,
   }
 })

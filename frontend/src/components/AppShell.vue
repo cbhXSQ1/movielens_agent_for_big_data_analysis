@@ -151,6 +151,11 @@ watch(
     else if (collapsed.value) collapsed.value = false
   },
 )
+// 构图成功后自动把中栏切到 KG 页，避免“构建完成却看不到图”。
+watch(
+  () => ui.kgTabRequest,
+  () => openTab('kg'),
+)
 watch(leftWidth, (v) => writeStorage(SHELL_STORAGE_KEYS.leftWidth, String(v)))
 watch(collapsed, (v) =>
   writeStorage(SHELL_STORAGE_KEYS.collapsed, v ? '1' : '0'),

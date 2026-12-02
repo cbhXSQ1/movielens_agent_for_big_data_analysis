@@ -13,6 +13,7 @@ const api = vi.hoisted(() => ({
 vi.mock('@/api/kg', () => api)
 
 import KgSubgraphView from '@/components/kg/KgSubgraphView.vue'
+import { useConnectionStore } from '@/stores/connection'
 
 const SG = {
   nodes: [
@@ -29,11 +30,11 @@ const SG = {
   stats: { node_count: 4, edge_count: 3 },
 }
 
-function mountView(data: unknown = SG) {
+function mountView(data: unknown = SG, kgVersion?: string) {
   const pinia = createPinia()
   setActivePinia(pinia)
   return mount(KgSubgraphView, {
-    props: { data },
+    props: { data, kgVersion },
     global: { plugins: [pinia] },
   })
 }
@@ -48,6 +49,22 @@ describe('KgSubgraphView · 三列与交互', () => {
     const wrapper = mountView()
     expect(wrapper.findAll('.kg-node')).toHaveLength(4)
     expect(wrapper.find('[data-testid="kg-subgraph-stat"]').text()).toBe('4 节点 / 3 边')
+  })
+
+  it('有版本且已连接时自动拉默认子图', async () => {
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    useConnectionStore().markStreamOpen()
+    const wrapper = mount(KgSubgraphView, {
+      props: { data: null, kgVersion: 'kg-1' },
+      global: { plugins: [pinia] },
+    })
+    await flushPromises()
+
+    expect(api.getKgSubgraph).toHaveBeenCalledWith(
+      expect.objectContaining({ kgVersion: 'kg-1' }),
+    )
+    expect(wrapper.findAll('.kg-node')).toHaveLength(4)
   })
 
   it('节点可聚焦并用 Enter/Space 查看证据', async () => {

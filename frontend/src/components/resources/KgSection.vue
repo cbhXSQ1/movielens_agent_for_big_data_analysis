@@ -45,6 +45,13 @@ onMounted(load)
 watch(() => connection.connected, (ready) => {
   if (ready) load()
 })
+// 构图成功：自动把中栏切到图谱页，让状态卡与子图立即可见。
+watch(
+  () => buildState.value?.status,
+  (status, previous) => {
+    if (status === 'succeeded' && previous !== 'succeeded') ui.openKgTab()
+  },
+)
 
 function submit(form: KgBuildRequest): void {
   void kg.build(form)

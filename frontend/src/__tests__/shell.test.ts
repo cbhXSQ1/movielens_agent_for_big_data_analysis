@@ -71,6 +71,16 @@ describe('FC.2/FC.3 · 左栏图标切换与收起/展开', () => {
     expect(findByTestId(wrapper, 'resources-tab-kg').attributes('aria-selected')).toBe('true')
   })
 
+  it('构图成功后请求把中栏切到知识图谱标签', async () => {
+    const wrapper = mountShell()
+    expect(findByTestId(wrapper, 'tab-chat').attributes('aria-selected')).toBe('true')
+
+    useUiStore().openKgTab()
+    await nextTick()
+
+    expect(findByTestId(wrapper, 'tab-kg').attributes('aria-selected')).toBe('true')
+  })
+
   it('收起态下点图标会自动展开面板', async () => {
     const wrapper = mountShell()
     await findByTestId(wrapper, 'rail-toggle').trigger('click')
