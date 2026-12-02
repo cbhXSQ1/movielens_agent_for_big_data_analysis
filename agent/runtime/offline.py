@@ -273,6 +273,10 @@ def _finish_ok(runtime, conversation_id, user_node, assistant_node, tool_name,
     publish(MESSAGE_DONE, node_id=assistant_node["id"], text=reply)
     publish(RESULT_PAYLOAD,
             **result_payload(conversation_id, tool_name, arguments, envelope))
+    # 离线分析也要成为可回放任务：刷新 / 重开历史对话时，KG 页能从 /tasks 补拉结果。
+    # 这里只落库，不重复推 result_payload（上面已经推过本轮结果）。
+    runtime._record_kg_analysis(
+        conversation_id, [envelope], node_id=assistant_node["id"], emit=False)
     result = {"ok": True, "engine": "offline", "mode": "offline",
               "conversation_id": conversation_id,
               "user_node_id": user_node["id"], "node_id": assistant_node["id"],

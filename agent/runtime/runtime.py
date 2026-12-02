@@ -688,6 +688,13 @@ class Runtime(object):
         except Exception:                              # 收集失败不影响回合
             result.setdefault("artifacts", [])
             return result
+        # 产物归属到本轮助手节点：刷新/切回对话后，前端能把每轮产物挂回各自消息，
+        # 而不是全部堆到最后一条助手消息下。没有 node_id 的旧产物仍由前端兜底。
+        node_id = result.get("node_id") if isinstance(result, dict) else None
+        if node_id is not None:
+            for artifact in added:
+                if isinstance(artifact, dict):
+                    artifact.setdefault("node_id", node_id)
         for artifact in added:
             publish(ARTIFACT_ADDED, artifact=artifact)
         patch = {"artifacts": full}
@@ -744,7 +751,7 @@ class Runtime(object):
         publish(NODE_ADDED, **_node_payload(assistant_node))
         return user_node, assistant_node
 
-    def _record_kg_analysis(self, conversation_id, envelopes):
+    def _record_kg_analysis(self, conversation_id, envelopes, node_id=None, emit=True):
         """把本轮图谱分析结果登记成一条**已完成**记录（任务列表可见、结果可补拉）。
 
         只搬真实字段：板块由 `kg_compare.collect_blocks` 汇总，算法对照由
@@ -769,13 +776,18 @@ class Runtime(object):
         for envelope in envelopes:
             entries = envelope.get("artifacts") if isinstance(envelope, dict) else None
             if isinstance(entries, list):
+                if node_id is not None:
+                    for artifact in entries:
+                        if isinstance(artifact, dict):
+                            artifact.setdefault("node_id", node_id)
                 artifacts.extend(entries)
         if artifacts:
             payload.setdefault("artifacts", artifacts)
         name, summary = kg_compare.describe(payload)
         try:
             self.long_tasks.record_analysis(conversation_id, payload,
-                                            name=name, summary=summary)
+                                            name=name, summary=summary,
+                                            emit=emit)
         except Exception:
             return None
         return payload
@@ -809,7 +821,7 @@ class Runtime(object):
                        "envelope": envelope_of(note, self.artifacts)}
                       for note in steps]
         envelopes = [item.get("envelope") or {} for item in info_steps]
-        self._record_kg_analysis(conversation_id, envelopes)
+        self._record_kg_analysis(conversation_id, envelopes, node_id=assistant_node["id"])
         task_id, started = protocol.task_info({"steps": info_steps})
         assistant_node = self.store.update_node(
             assistant_node["id"], summary=summarize(final_text), content=final_text)

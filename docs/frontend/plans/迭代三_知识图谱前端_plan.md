@@ -4,7 +4,7 @@
 > 原型：`docs/frontend/iteration3-kg-demo.html`
 > 范围：只改 `frontend/`；不动 `agent/`、`hadoop/`、`config/`
 > 总估时：约 10.5 人天（T1–T9 不依赖 Agent 代码，可先行；T10–T11 依赖 Agent 接口）
-> 执行状态：T1–T9 已完成（55 个测试文件 / 489 条用例全绿，vue-tsc 通过）；T10 核心链路真数据联调通过（详见 `docs/frontend/plans/T10_联调记录.md`）；浏览器手工清单与 LLM 双算法对照待补；T11 文档已更新
+> 执行状态：T1–T9 已完成（55 个测试文件 / 491 条用例全绿，vue-tsc 通过）；T10 核心链路真数据联调通过（详见 `docs/frontend/plans/T10_联调记录.md`）；浏览器手工清单与 LLM 双算法对照待补；T11 文档已更新
 
 ---
 

@@ -490,6 +490,8 @@ export interface ArtifactRef {
   /** 迭代三：图谱产物所属版本 / 分析结果编号（Agent 产物引用透传）。 */
   kg_version?: string | null
   result_id?: string | null
+  /** 产物所属助手节点；历史恢复时据此挂回各自的回合。旧产物可能没有。 */
+  node_id?: number | null
 }
 
 export interface ArtifactListResponse extends BaseEnvelope {

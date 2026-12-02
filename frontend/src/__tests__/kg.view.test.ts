@@ -12,9 +12,16 @@ const api = vi.hoisted(() => ({
 }))
 vi.mock('@/api/kg', () => api)
 
+const endpoints = vi.hoisted(() => ({
+  listTasks: vi.fn(),
+  getTaskResult: vi.fn(),
+}))
+vi.mock('@/api/endpoints', () => endpoints)
+
 import KgView from '@/views/tabs/KgView.vue'
 import { ApiError } from '@/api/http'
 import { useConnectionStore } from '@/stores/connection'
+import { useConversationsStore } from '@/stores/conversations'
 import { useTasksStore } from '@/stores/tasks'
 import { useUiStore } from '@/stores/ui'
 import type { ResultPayload, TaskView } from '@/api/types'
@@ -74,6 +81,12 @@ function mountView(connected = true) {
 
 beforeEach(() => {
   for (const fn of Object.values(api)) fn.mockReset()
+  endpoints.listTasks.mockReset().mockResolvedValue({
+    ok: true,
+    conversation_id: 'c1',
+    tasks: [],
+  })
+  endpoints.getTaskResult.mockReset()
   localStorage.clear()
   api.listKgVersions.mockResolvedValue({
     ok: true,
@@ -182,6 +195,30 @@ describe('KgView · 结果与证据', () => {
 
     expect(wrapper.find('[data-testid="kg-recommendation-card"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="kg-subgraph-view"]').exists()).toBe(true)
+  })
+
+  it('打开对话时自动回放最新图谱分析结果', async () => {
+    const analysisTask: TaskView = {
+      ...TASK,
+      agent_task_id: 'LT-0005',
+      name: '图谱分析结果',
+      summary: 'Louvain 社区',
+    }
+    endpoints.listTasks.mockResolvedValue({
+      ok: true,
+      conversation_id: 'c1',
+      tasks: [analysisTask],
+    })
+    endpoints.getTaskResult.mockResolvedValue({ ...PAYLOAD, task: analysisTask })
+
+    const wrapper = mountView()
+    useConversationsStore().currentId = 'c1'
+    await flushPromises()
+
+    expect(endpoints.listTasks).toHaveBeenCalledWith('c1')
+    expect(endpoints.getTaskResult).toHaveBeenCalledWith('c1', 'LT-0005')
+    expect(wrapper.find('[data-testid="kg-analysis-picker"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="kg-recommendation-card"]').exists()).toBe(true)
   })
 
   it('同步 KG 结果没有 agent_task_id 时仍渲染（走 latestResult）', async () => {

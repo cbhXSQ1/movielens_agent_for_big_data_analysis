@@ -39,10 +39,10 @@ const verRows = computed(() => versionRows(versions.value))
 const tbRows = computed(() => timeBoundaryRows(timeBoundaries.value))
 const hasBoundaries = computed(() => verRows.value.length > 0 || tbRows.value.length > 0)
 
-const recentArtifacts = computed<ArtifactRef[]>(() => {
+const allArtifacts = computed<ArtifactRef[]>(() => {
   const cid = conversations.currentId
   if (!cid) return []
-  return artifacts.list(cid).slice(0, 6)
+  return artifacts.list(cid)
 })
 
 const statusZh = computed(() => {
@@ -159,12 +159,12 @@ function onCollapse(): void {
       <p v-else class="right-caption" data-testid="right-no-boundaries">暂无（先跑一次任务）</p>
     </div>
 
-    <!-- 最近产物（真实 artifacts） -->
+    <!-- 全部产物（真实 artifacts，按对话隔离） -->
     <div class="right-section">
-      <div class="right-title">最近产物</div>
-      <template v-if="recentArtifacts.length">
+      <div class="right-title">全部产物 <span v-if="allArtifacts.length">· {{ allArtifacts.length }}</span></div>
+      <div v-if="allArtifacts.length" class="rp-artifacts">
         <button
-          v-for="item in recentArtifacts"
+          v-for="item in allArtifacts"
           :key="item.id"
           type="button"
           class="rp-link"
@@ -174,7 +174,7 @@ function onCollapse(): void {
           <span class="ic">{{ item.kind || '·' }}</span>
           {{ item.title || item.id }}
         </button>
-      </template>
+      </div>
       <p v-else class="right-caption" data-testid="right-no-artifacts">暂无产物</p>
     </div>
 

@@ -414,7 +414,7 @@ class LongTaskManager(object):
 
     # -- 分析结果登记（迭代三）--------------------------------------------
     def record_analysis(self, conversation_id, result, name=None, summary=None,
-                        tool_name="kg_analysis", args=None):
+                        tool_name="kg_analysis", args=None, emit=True):
         """把一轮的图谱分析结果登记成一条**已完成**记录，并推结构化结果。
 
         为什么需要：八项分析是秒级同步调用，不创建长任务；但结果板块只能经
@@ -438,10 +438,11 @@ class LongTaskManager(object):
             record["note"] = "同一轮图谱分析的结果集（含算法对照）"
             record["updated_at"] = time.time()
             self._save(conversation_id, record)
-        self._emit_status(conversation_id, record)
-        self._streams.emit(conversation_id, RESULT_PAYLOAD,
-                           result_payload(record, envelope))
-        self._collect_artifacts(conversation_id, envelope=envelope)
+        if emit:
+            self._emit_status(conversation_id, record)
+            self._streams.emit(conversation_id, RESULT_PAYLOAD,
+                               result_payload(record, envelope))
+            self._collect_artifacts(conversation_id, envelope=envelope)
         return task_view(record)
 
     # -- 完成与唤醒（T4.2）------------------------------------------------

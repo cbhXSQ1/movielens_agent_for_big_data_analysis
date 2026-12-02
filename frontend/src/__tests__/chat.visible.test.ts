@@ -95,6 +95,38 @@ describe('chat · 可见路径（visibleMessages）', () => {
     expect(chat.messages).toHaveLength(4)
   })
 
+  it('loadHistory 按产物 node_id 挂回各自助手消息，旧产物回落最后一条', async () => {
+    api.listMessages.mockResolvedValue({
+      ok: true,
+      conversation_id: 'c1',
+      messages: [
+        { node_id: 1, parent_id: null, role: 'user', content: 'q1', created_at: 1, seq: 1 },
+        { node_id: 2, parent_id: 1, role: 'assistant', content: 'a1', created_at: 2, seq: 2 },
+        { node_id: 3, parent_id: 2, role: 'user', content: 'q2', created_at: 3, seq: 3 },
+        { node_id: 4, parent_id: 3, role: 'assistant', content: 'a2', created_at: 4, seq: 4 },
+      ],
+    })
+    const chat = useChatStore()
+    const base = {
+      title: '产物',
+      category: '其它',
+      kind: 'json' as const,
+      source: 'task_file',
+      task_id: 't1',
+      path: 'x.json',
+      scheme_name: null,
+    }
+
+    await chat.loadHistory('c1', [
+      { ...base, id: 'a1', node_id: 2 },
+      { ...base, id: 'a2', node_id: 4 },
+      { ...base, id: 'legacy' },
+    ])
+
+    expect(chat.artifactIdsFor(2)).toEqual(['a1'])
+    expect(chat.artifactIdsFor(4)).toEqual(['a2', 'legacy'])
+  })
+
   it('当前节点不在节点表内时回落全部（容错，不空白）', () => {
     const chat = useChatStore()
     seedChain(chat)

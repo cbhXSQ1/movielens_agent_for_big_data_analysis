@@ -570,6 +570,14 @@ a:hover {
   color: var(--text);
   text-align: right;
 }
+.rp-artifacts {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 220px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
 .rp-link {
   display: flex;
   align-items: center;

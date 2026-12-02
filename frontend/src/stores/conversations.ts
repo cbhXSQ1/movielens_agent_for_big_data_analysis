@@ -131,12 +131,12 @@ export const useConversationsStore = defineStore('conversations', () => {
     const chatStore = useChatStore()
     void (async () => {
       await artifactsStore.load(conversationId)
-      const ids = artifactsStore.list(conversationId).map((a) => a.id)
+      const refs = artifactsStore.list(conversationId)
       // 首屏当前节点 = 该对话的 current_node_id：可见路径以它为止（其后消息隐藏）。
       const conv = conversations.value.find(
         (c) => c.conversation_id === conversationId,
       )
-      await chatStore.loadHistory(conversationId, ids, conv?.current_node_id ?? null)
+      await chatStore.loadHistory(conversationId, refs, conv?.current_node_id ?? null)
     })()
     const connection = useConnectionStore()
     stream = openConversationStream(

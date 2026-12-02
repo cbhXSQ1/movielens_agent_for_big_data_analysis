@@ -11,6 +11,7 @@ import { listMessages, sendByMode } from '@/api/endpoints'
 import type {
   AgentMode,
   AnyStreamEnvelope,
+  ArtifactRef,
   ErrorEnvelope,
   GuardSpan,
   LlmConfigOverride,
@@ -348,14 +349,15 @@ export const useChatStore = defineStore('chat', () => {
 
   /**
    * 用后端消息历史水合当前对话（刷新 / 切换后恢复对话内容）。
-   * `artifactIds` 为该对话的产物 id，挂到最近一条助手消息下（供对话里的产物链接）。
+   * `artifacts` 为该对话的产物引用：优先按产物自带的 `node_id` 挂回对应回合；
+   * 没有归属的旧产物才回落到最近一条助手消息，保证不丢链接。
    * `tip` 为首屏的当前节点（取该对话的 `current_node_id`）：可见路径以它为止，
    * 其之后（更新）的消息隐藏。缺省为空时回落全部消息。
    * 注意：**不**改 lastSeq（事件 seq 与节点 seq 不同源）。
    */
   async function loadHistory(
     conversationId: string,
-    artifactIds: string[] = [],
+    artifacts: ArtifactRef[] = [],
     tip: NodeId | null = null,
   ): Promise<void> {
     let items: MessageHistoryItem[] = []
@@ -396,12 +398,18 @@ export const useChatStore = defineStore('chat', () => {
     artifactIdsByNode.value = {}
     pendingArtifactIds.value = []
     pendingGuards.value = {}
-    if (artifactIds.length && ord.length) {
+    if (artifacts.length && ord.length) {
       const lastAssistant = [...ord]
         .reverse()
         .find((id) => byNode[id]?.role === 'assistant')
-      const target = lastAssistant ?? ord[ord.length - 1]
-      artifactIdsByNode.value[target] = [...artifactIds]
+      const fallback = lastAssistant ?? ord[ord.length - 1]
+      for (const artifact of artifacts) {
+        const owner =
+          typeof artifact.node_id === 'number' && byNode[artifact.node_id]
+            ? artifact.node_id
+            : fallback
+        appendArtifactId(owner, artifact.id)
+      }
     }
   }
 
