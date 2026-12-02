@@ -102,7 +102,7 @@ function selectPanel(key: PanelKey): void {
         </button>
         <div class="brand-text">
           <h1>MovieLens Agent</h1>
-          <p>迭代二 · 数据治理与分析</p>
+          <p>迭代三 · 知识图谱</p>
         </div>
       </div>
 

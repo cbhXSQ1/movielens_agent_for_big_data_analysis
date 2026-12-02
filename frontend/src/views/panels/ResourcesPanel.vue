@@ -19,8 +19,8 @@ import KgSection from '@/components/resources/KgSection.vue'
 
 const SEGMENTS: Array<{ key: ResourcesSegment; label: string }> = [
   { key: 'raw', label: '原始数据' },
-  { key: 'published', label: '清洗后数据' },
-  { key: 'schemes', label: '方案文件' },
+  { key: 'published', label: '已发布' },
+  { key: 'schemes', label: '方案' },
   { key: 'files', label: '产出文件' },
   { key: 'models', label: '模型' },
   { key: 'kg', label: '图谱' },
@@ -100,25 +100,33 @@ watch(
 .resources-panel__tabs {
   display: flex;
   flex: 0 0 auto;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 11px 12px;
   border-bottom: 1px solid var(--n-border-color, #e6e9f0);
+  background: linear-gradient(180deg, #fbfcff 0%, #fff 100%);
 }
 .resources-panel__tab {
-  flex: 1 1 0;
-  padding: 10px 4px;
-  border: none;
-  border-bottom: 2px solid transparent;
-  background: transparent;
+  flex: 0 0 auto;
+  padding: 4px 9px;
+  border: 1px solid var(--n-border-color, #e6e9f0);
+  border-radius: 8px;
+  background: var(--n-color, #fff);
   color: var(--n-text-color-2, #4b5563);
-  font-size: var(--ml-text-sm, 13px);
+  font-size: var(--ml-text-xs, 11px);
+  line-height: 1.45;
   white-space: nowrap;
   cursor: pointer;
 }
 .resources-panel__tab:hover {
+  border-color: #b9cdf5;
   color: var(--n-text-color-1, #1f2733);
 }
 .resources-panel__tab--active {
-  border-bottom-color: var(--n-primary-color, #2f6fed);
-  color: var(--n-primary-color, #2f6fed);
+  border-color: transparent;
+  background: var(--purple-bg, #efeafd);
+  color: var(--purple, #8b5cf0);
+  font-weight: 600;
 }
 .resources-panel__body {
   flex: 1 1 auto;

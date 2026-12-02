@@ -279,4 +279,12 @@ function openMovie(movieId: unknown, title: unknown): void {
 .mono {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
+/* 仅配色：社区 = 绿 */
+.kg-card-head h3 {
+  color: #1f7a4d;
+}
+.kg-tag {
+  background: #eaf7ef;
+  color: #1f7a4d;
+}
 </style>

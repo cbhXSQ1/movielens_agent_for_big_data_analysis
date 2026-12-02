@@ -82,7 +82,7 @@ function submit(): void {
     </label>
 
     <label class="kg-field">
-      <span>聚类模型（迭代二）</span>
+      <span>聚类模型（依赖）</span>
       <select v-model="clusterModelId" data-testid="kg-build-cluster">
         <option value="">不指定</option>
         <option v-for="model in clusterModels" :key="model.model_id" :value="model.model_id">
@@ -92,7 +92,7 @@ function submit(): void {
     </label>
 
     <label class="kg-field">
-      <span>降维模型（迭代二）</span>
+      <span>降维模型（依赖）</span>
       <select v-model="reductionModelId" data-testid="kg-build-reduction">
         <option value="">不指定</option>
         <option v-for="model in reductionModels" :key="model.model_id" :value="model.model_id">

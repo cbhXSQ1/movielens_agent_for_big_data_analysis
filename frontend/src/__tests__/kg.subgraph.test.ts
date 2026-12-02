@@ -51,6 +51,24 @@ describe('KgSubgraphView · 三列与交互', () => {
     expect(wrapper.find('[data-testid="kg-subgraph-stat"]').text()).toBe('4 节点 / 3 边')
   })
 
+  it('每类数字下限随重算透传', async () => {
+    const wrapper = mountView(SG, 'kg-1')
+    await wrapper.find('[data-testid="kg-min-users"]').setValue(2)
+    await wrapper.find('[data-testid="kg-min-movies"]').setValue(3)
+    await wrapper.find('[data-testid="kg-min-genres"]').setValue(1)
+    await wrapper.find('[data-testid="kg-recalc"]').trigger('click')
+    await flushPromises()
+
+    expect(api.getKgSubgraph).toHaveBeenCalledWith(
+      expect.objectContaining({
+        kgVersion: 'kg-1',
+        minUsers: 2,
+        minMovies: 3,
+        minGenres: 1,
+      }),
+    )
+  })
+
   it('有版本且已连接时自动拉默认子图', async () => {
     const pinia = createPinia()
     setActivePinia(pinia)
@@ -135,12 +153,12 @@ describe('KgSubgraphView · 三列与交互', () => {
     ).toBe(false)
   })
 
-  it('远端 stats 的计数与截断标记优先展示', () => {
+  it('统计显示当前视图数量，截断标记仍按远端 stats', () => {
     const wrapper = mountView({
       ...SG,
       stats: { node_count: 65, edge_count: 120, truncated: true },
     })
-    expect(wrapper.find('[data-testid="kg-subgraph-stat"]').text()).toBe('65 节点 / 120 边')
+    expect(wrapper.find('[data-testid="kg-subgraph-stat"]').text()).toBe('4 节点 / 3 边')
     expect(wrapper.find('[data-testid="kg-subgraph-truncated"]').exists()).toBe(true)
   })
 

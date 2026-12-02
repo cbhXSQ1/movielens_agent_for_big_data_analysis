@@ -40,8 +40,8 @@ export const LEFT_RAIL_WIDTH = {
   min: 240,
   /** 最宽。 */
   max: 420,
-  /** 默认宽度（与原型一致）。 */
-  default: 290,
+  /** 面板宽度；加上 64px 图标条后总宽约 352px，与原型一致。 */
+  default: 288,
   /** 键盘方向键每次调整的步长。 */
   step: 16,
 } as const

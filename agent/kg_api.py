@@ -119,7 +119,8 @@ def get_evidence(client, entity_type, entity_id, limit=None, kg_version=None):
 
 def get_subgraph(client, center_entity_type=None, center_entity_id=None,
                  node_types=None, depth=None, node_limit=None,
-                 min_rating=None, kg_version=None):
+                 min_rating=None, min_users=None, min_movies=None,
+                 min_genres=None, kg_version=None):
     """取局部子图（远端 `get_graph_subgraph`）→ `{"kg_subgraph":{...}}`。
 
     契约要求“中心的两个参数同给或同不给”（spec §4）：只给一半时本机直接判 `USAGE`，
@@ -138,6 +139,9 @@ def get_subgraph(client, center_entity_type=None, center_entity_id=None,
         "depth": _as_int(depth, "depth", 1, 2),
         "node_limit": _as_int(node_limit, "node_limit", 10, 500),
         "min_rating": _as_int(min_rating, "min_rating", 1, 5),
+        "min_users": _as_int(min_users, "min_users", 0, 500),
+        "min_movies": _as_int(min_movies, "min_movies", 0, 500),
+        "min_genres": _as_int(min_genres, "min_genres", 0, 500),
         "kg_version": kg_version,
     }))
     return {"kg_subgraph": env.get("kg_subgraph")}

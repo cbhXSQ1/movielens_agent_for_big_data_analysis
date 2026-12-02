@@ -301,4 +301,12 @@ function pathsOf(item: Record<string, unknown>): Array<Record<string, unknown>> 
 .mono {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
+/* 仅配色：推荐 = 蓝 */
+.kg-card-head h3 {
+  color: #2457b8;
+}
+.kg-tag {
+  background: #eef4ff;
+  color: #2f62c9;
+}
 </style>

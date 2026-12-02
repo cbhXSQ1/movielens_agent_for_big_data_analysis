@@ -6,12 +6,15 @@ import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import ConnectionStatus from './ConnectionStatus.vue'
 import { useConversationsStore } from '@/stores/conversations'
+import { useKgStore } from '@/stores/kg'
 import { versionRows } from '@/composables/useResultBlocks'
 import type { ResultPayload, TaskView } from '@/api/types'
 
 const props = defineProps<{
   task: TaskView | null
   result: ResultPayload | null
+  /** 当前中栏标签；KG 标签使用图谱版本顶栏，和 demo 对齐。 */
+  activeTab?: string
 }>()
 
 const emit = defineEmits<{
@@ -21,16 +24,30 @@ const emit = defineEmits<{
 }>()
 
 const conversations = useConversationsStore()
+const kg = useKgStore()
 const { current } = storeToRefs(conversations)
 
-const title = computed(() => current.value?.title || '新对话')
+const isKg = computed(() => props.activeTab === 'kg')
+const conversationName = computed(() => current.value?.title || '新对话')
 
-/** 数据版本：取最近结果的 blocks.versions.data；无则占位。 */
+const title = computed(() =>
+  isKg.value
+    ? `知识图谱 · ${kg.selected || '—'}`
+    : conversationName.value,
+)
+
+/** 数据版本：KG 标签取图谱状态；其它标签取最近结果板块。 */
 const dataVersion = computed(() => {
+  if (isKg.value) return kg.status?.data_version || null
   const row = versionRows(props.result?.blocks?.versions).find(
     (item) => item.key === 'data',
   )
   return row?.value || null
+})
+
+const kgReadyText = computed(() => {
+  if (!kg.status) return '暂无图谱'
+  return kg.status.ready ? '已就绪' : '未就绪'
 })
 
 /** 状态标签：running/succeeded/failed 都显示；无任务隐藏。 */
@@ -123,11 +140,23 @@ function onStatus(): void {
   <header class="topbar" data-testid="top-bar">
     <div class="topbar-title">
       <span class="title" :title="title" data-testid="topbar-title">{{ title }}</span>
+      <span v-if="isKg" class="chip conv" data-testid="topbar-conversation">
+        对话名：<b>{{ conversationName }}</b>
+      </span>
       <span class="chip" data-testid="data-version-chip">
         数据版本 {{ dataVersion || '—' }}
       </span>
+      <span
+        v-if="isKg"
+        class="status-chip"
+        :class="{ ok: kg.status?.ready, warn: kg.status && !kg.status.ready }"
+        data-testid="kg-ready-chip"
+      >
+        <span class="status-dot" aria-hidden="true"></span>
+        <span class="txt">{{ kgReadyText }}</span>
+      </span>
       <button
-        v-if="hasStatus"
+        v-else-if="hasStatus"
         ref="chipRef"
         type="button"
         class="status-chip"

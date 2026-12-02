@@ -751,11 +751,34 @@ class Runtime(object):
         publish(NODE_ADDED, **_node_payload(assistant_node))
         return user_node, assistant_node
 
+    def _previous_kg_analysis_envelope(self, conversation_id):
+        """取同对话上一条已完成图谱分析的结果，还原成可配对的分析信封。"""
+        records = [
+            record for record in self.long_tasks.tasks_of(conversation_id)
+            if isinstance(record.get("result"), dict)
+        ]
+        records.sort(key=lambda record: record.get("updated_at") or 0)
+        for record in reversed(records):
+            result = record.get("result") or {}
+            for task_type in kg_compare.ANALYSIS_BLOCKS:
+                block = result.get(task_type)
+                if isinstance(block, dict):
+                    return {
+                        "ok": True,
+                        "task_type": task_type,
+                        task_type: block,
+                        "kg_version": (block.get("kg_version")
+                                       or result.get("kg_version")),
+                    }
+        return None
+
     def _record_kg_analysis(self, conversation_id, envelopes, node_id=None, emit=True):
         """把本轮图谱分析结果登记成一条**已完成**记录（任务列表可见、结果可补拉）。
 
         只搬真实字段：板块由 `kg_compare.collect_blocks` 汇总，算法对照由
         `kg_compare.build_comparison` 配对；本轮没有分析板块时什么都不做（不造空壳）。
+        对照不仅看本轮：离线直调一次只跑一个工具，故再取同对话上一条同类结果，
+        让“先 TF-IDF、再 CF”或“先 Louvain、再 K-Means”也能生成对照。
         """
         if self.long_tasks is None or not envelopes:
             return None
@@ -767,7 +790,11 @@ class Runtime(object):
             return None
         payload = dict(blocks)
         try:
-            comparison = kg_compare.build_comparison(envelopes)
+            comparison_envs = list(envelopes)
+            previous = self._previous_kg_analysis_envelope(conversation_id)
+            if previous is not None:
+                comparison_envs = [previous] + comparison_envs
+            comparison = kg_compare.build_comparison(comparison_envs)
         except Exception:
             comparison = None
         if comparison is not None:

@@ -75,6 +75,7 @@ defineExpose({ hasAny })
   <div v-if="hasAny" class="kg-result-blocks" data-testid="kg-result-blocks">
     <KgRecommendationCard
       v-if="recommendation"
+      class="kg-result-card kg-result-card--recommendation"
       :data="recommendation"
       :kg-version="kgVersion"
       @evidence="emit('evidence', $event)"
@@ -82,17 +83,24 @@ defineExpose({ hasAny })
     />
     <KgRankingCard
       v-if="linkAnalysis"
+      class="kg-result-card kg-result-card--ranking"
       :data="linkAnalysis"
       :kg-version="kgVersion"
       @evidence="emit('evidence', $event)"
     />
     <KgCommunityCard
       v-if="graphMining"
+      class="kg-result-card kg-result-card--community"
       :data="graphMining"
       :kg-version="kgVersion"
       @evidence="emit('evidence', $event)"
     />
-    <KgComparisonCard v-if="comparison" :data="comparison" :kg-version="kgVersion" />
+    <KgComparisonCard
+      v-if="comparison"
+      class="kg-result-card kg-result-card--comparison"
+      :data="comparison"
+      :kg-version="kgVersion"
+    />
 
     <section v-if="inlineStatus" class="card kg-inline" data-testid="kg-inline-status">
       <h3>本次图谱状态</h3>

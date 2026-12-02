@@ -47,6 +47,11 @@ NODE_LIMIT_RANGE = (10, 500)
 DEFAULT_MIN_RATING = 1
 MIN_RATING_RANGE = (1, 5)
 
+#: 每类节点下限：默认 1，和“三列视图至少看到类型”的既有行为一致。
+DEFAULT_MIN_PER_TYPE = 1
+MIN_TYPE_PARAMS = {"user": "min_users", "movie": "min_movies",
+                   "genre": "min_genres"}
+
 #: 子图视图与来源说明（契约 §4.11 的固定取值）。
 VIEW_FACTS = "facts"
 SOURCE_NOTE = "仅使用训练期评分与类型关系"
@@ -481,6 +486,54 @@ def _by_degree(node_ids, degree):
     return sorted(node_ids, key=lambda node_id: (-degree.get(node_id, 0.0), node_id))
 
 
+def _ensure_type_floors(kept, ordered, nodes, wanted_types, minima, node_limit,
+                        center_id=None):
+    """截断后保证每种请求类型达到其数字下限。
+
+    无中心默认视图按加权度截断时，类型节点的度通常低于热门电影/用户，会被
+    全部挤出前 N 个；三列视图于是出现“类型 0”。这里先按类型保留下限，再用
+    高加权度候选替换重复类型的末位节点；总节点上限不变。实际候选不足时
+    保留实际数量，不补假节点。
+    """
+    out = list(kept)
+
+    def count_type(entity_type):
+        return sum(1 for node_id in out
+                   if nodes[node_id]["entity_type"] == entity_type)
+
+    def replace_slot(entity_type):
+        """找一个可替换的末位节点，不碰中心、不碰低于自身下限的类型。"""
+        for index in range(len(out) - 1, -1, -1):
+            node_id = out[index]
+            if center_id is not None and node_id == center_id:
+                continue
+            node_type = nodes[node_id]["entity_type"]
+            floor = minima.get(node_type, 0)
+            if count_type(node_type) > max(1, floor):
+                return index
+        return None
+
+    for entity_type in wanted_types:
+        required = minima.get(entity_type, 0)
+        while count_type(entity_type) < required:
+            replacement = next(
+                (node_id for node_id in ordered
+                 if node_id not in out
+                 and nodes[node_id]["entity_type"] == entity_type),
+                None,
+            )
+            if replacement is None:
+                break
+            if len(out) < node_limit:
+                out.append(replacement)
+                continue
+            slot = replace_slot(entity_type)
+            if slot is None:
+                break
+            out[slot] = replacement
+    return out
+
+
 def _subgraph_edge(edge):
     rated = edge["type"] == "rated"
     return {
@@ -504,7 +557,8 @@ def _subgraph_edge_order(edge):
 def subgraph(repo_root, center_entity_type=None, center_entity_id=None,
              node_types=DEFAULT_NODE_TYPES, depth=DEFAULT_DEPTH,
              node_limit=DEFAULT_NODE_LIMIT, min_rating=DEFAULT_MIN_RATING,
-             kg_version=None):
+             min_users=DEFAULT_MIN_PER_TYPE, min_movies=DEFAULT_MIN_PER_TYPE,
+             min_genres=DEFAULT_MIN_PER_TYPE, kg_version=None):
     """图谱浏览子图（契约 §4.11）：事实层过滤 → 候选节点 → 截断 → 诱导边。"""
     has_type, has_id = _has_value(center_entity_type), _has_value(center_entity_id)
     if has_type != has_id:
@@ -516,6 +570,22 @@ def subgraph(repo_root, center_entity_type=None, center_entity_id=None,
     depth = _bounded_int(depth, "depth", DEPTH_RANGE, DEFAULT_DEPTH)
     node_limit = _bounded_int(node_limit, "node_limit", NODE_LIMIT_RANGE, DEFAULT_NODE_LIMIT)
     min_rating = _bounded_int(min_rating, "min_rating", MIN_RATING_RANGE, DEFAULT_MIN_RATING)
+    minima = {
+        "user": _bounded_int(min_users, "min_users", (0, node_limit),
+                             DEFAULT_MIN_PER_TYPE),
+        "movie": _bounded_int(min_movies, "min_movies", (0, node_limit),
+                              DEFAULT_MIN_PER_TYPE),
+        "genre": _bounded_int(min_genres, "min_genres", (0, node_limit),
+                              DEFAULT_MIN_PER_TYPE),
+    }
+    requested_floors = sum(minima[entity_type] for entity_type in wanted_types)
+    if requested_floors > node_limit:
+        raise _usage(
+            "min_users",
+            "各请求类型的下限之和不能超过 node_limit",
+            "下限之和 %d 超过节点上限 %d；请调小下限或调大 node_limit"
+            % (requested_floors, node_limit),
+        )
 
     graph = load_graph(repo_root, kg_version)
 
@@ -556,6 +626,9 @@ def subgraph(repo_root, center_entity_type=None, center_entity_id=None,
         ordered.insert(0, center_id)
     truncated = len(ordered) > node_limit
     kept = ordered[:node_limit]
+    kept = _ensure_type_floors(
+        kept, ordered, graph.nodes, wanted_types, minima, node_limit,
+        center_id=center_id)
 
     if not kept:
         raise KGError("NO_VALID_CONNECTION", "在这个图谱版本上取不到可浏览的子图",
@@ -602,6 +675,7 @@ def subgraph(repo_root, center_entity_type=None, center_entity_id=None,
                     "node_limit": node_limit,
                     "min_rating": min_rating,
                     "depth": depth,
+                    "minima": dict(minima),
                 },
                 "params": {
                     "center": center,
@@ -609,6 +683,9 @@ def subgraph(repo_root, center_entity_type=None, center_entity_id=None,
                     "depth": depth,
                     "node_limit": node_limit,
                     "min_rating": min_rating,
+                    "min_users": minima["user"],
+                    "min_movies": minima["movie"],
+                    "min_genres": minima["genre"],
                 },
                 "source_note": SOURCE_NOTE,
             }}

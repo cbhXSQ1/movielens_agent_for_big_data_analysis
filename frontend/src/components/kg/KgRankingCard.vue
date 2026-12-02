@@ -186,4 +186,12 @@ const runSeconds = computed(
 .mono {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
+/* 仅配色：排序 = 紫 */
+.kg-card-head h3 {
+  color: #6d3fc0;
+}
+.kg-tag {
+  background: #f4efff;
+  color: #6d3fc0;
+}
 </style>

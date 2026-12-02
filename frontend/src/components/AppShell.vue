@@ -140,7 +140,18 @@ provideTreeWindowOpen(() => {
 })
 
 watch(activePanel, (v) => writeStorage(SHELL_STORAGE_KEYS.panel, v))
-watch(activeTab, (v) => writeStorage(SHELL_STORAGE_KEYS.tab, v))
+watch(
+  activeTab,
+  (v) => {
+    writeStorage(SHELL_STORAGE_KEYS.tab, v)
+    // 看 KG 时左栏默认对齐 demo：资源 → 图谱段。
+    if (v === 'kg') {
+      activePanel.value = 'resources'
+      ui.resourcesSegment = 'kg'
+    }
+  },
+  { immediate: true },
+)
 
 // KG 页的「去左栏构建」等动作：切到资源面板，并保证窄屏/收起时可见。
 watch(
@@ -280,6 +291,7 @@ onUnmounted(() => {
       <TopBar
         :task="tasks.current"
         :result="tasks.currentResult"
+        :active-tab="activeTab"
         @open-settings="openSettings"
         @toggle-right="toggleRight"
         @status-click="onStatusClick"

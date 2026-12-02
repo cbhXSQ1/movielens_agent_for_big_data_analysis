@@ -1150,7 +1150,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._resource_call(
                 kg_api.get_subgraph, one("center_entity_type"),
                 one("center_entity_id"), one("node_types"), one("depth"),
-                one("node_limit"), one("min_rating"), one("kg_version"))
+                one("node_limit"), one("min_rating"), one("min_users"),
+                one("min_movies"), one("min_genres"), one("kg_version"))
 
         # 图谱目录产物下载：带口令经远端 `/download/kg/…` **流式**中转
         if u.path == "/api/kg/download":

@@ -2,7 +2,6 @@
 // FE-KG-3 · 资源面板「图谱」段（spec §7.1）：版本、构图、产物。
 import { computed, onMounted, watch } from 'vue'
 import { storeToRefs } from 'pinia'
-import { NSpin } from 'naive-ui'
 import { useConnectionStore } from '@/stores/connection'
 import { useKgStore } from '@/stores/kg'
 import { useModelsStore } from '@/stores/models'
@@ -65,15 +64,18 @@ function downloadUrl(artifact: KgArtifact): string | null {
   const version = artifact.kg_version ?? selected.value
   return version ? kgDownloadUrl(version, artifact.path) : null
 }
+
+function formatSize(size: unknown): string {
+  const value = Number(size)
+  if (!Number.isFinite(value) || value <= 0) return ''
+  if (value >= 1024 * 1024) return `${(value / 1024 / 1024).toFixed(1)} MB`
+  if (value >= 1024) return `${(value / 1024).toFixed(1)} KB`
+  return `${value} B`
+}
 </script>
 
 <template>
   <section class="resource-section" data-testid="resources-segment-kg">
-    <header class="resource-section__head">
-      <h3 class="resource-section__title">图谱</h3>
-      <n-spin :show="versionLoading" size="small" />
-    </header>
-
     <div v-if="!connection.connected" class="kg-offline" data-testid="kg-section-offline">
       <span>未接入能力服务。连接后可查看图谱版本与构图进度。</span>
       <button type="button" class="kg-offline__btn" data-testid="kg-section-open-settings" @click="ui.openSettings">
@@ -125,6 +127,9 @@ function downloadUrl(artifact: KgArtifact): string | null {
             {{ artifact.title }}（缺少图谱版本）
           </span>
           <span class="kg-artifact__kind">{{ artifact.kind }}</span>
+          <span v-if="formatSize(artifact.size)" class="kg-artifact__size">
+            {{ formatSize(artifact.size) }}
+          </span>
         </div>
       </div>
     </template>
@@ -201,6 +206,12 @@ function downloadUrl(artifact: KgArtifact): string | null {
   color: var(--n-primary-color, #2f6fed);
 }
 .kg-artifact__kind {
+  color: var(--n-text-color-3, #999);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: var(--fs-xs, 10px);
+}
+.kg-artifact__size {
+  flex: 0 0 auto;
   color: var(--n-text-color-3, #999);
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: var(--fs-xs, 10px);

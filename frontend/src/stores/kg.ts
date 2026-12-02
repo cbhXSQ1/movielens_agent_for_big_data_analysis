@@ -130,6 +130,9 @@ function subgraphKey(params: KgSubgraphParams, fallback: string | null): string 
     params.depth ?? '',
     params.nodeLimit ?? '',
     params.minRating ?? '',
+    params.minUsers ?? '',
+    params.minMovies ?? '',
+    params.minGenres ?? '',
   ].join(':')
 }
 

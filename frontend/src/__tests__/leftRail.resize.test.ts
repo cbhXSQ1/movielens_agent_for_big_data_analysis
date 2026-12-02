@@ -1,7 +1,7 @@
 // 左栏 · 可拖拽调宽 + 顶部呼吸感回归。
 // 约定：宽屏下左栏面板右缘有分隔条（left-rail-splitter），拖拽改宽并持久化；
 // 双击复位；方向键微调；窄屏抽屉模式不出现分隔条。
-// 视觉基线以原型为准：DEFAULT 290 / MIN 240 / MAX 420。
+// 视觉基线以原型为准：面板 288 + 图标 64 = 总宽 352。
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia, type Pinia } from 'pinia'
@@ -11,7 +11,7 @@ import { SHELL_STORAGE_KEYS } from '@/components/shellConfig'
 
 const MIN = 240
 const MAX = 420
-const DEFAULT = 290
+const DEFAULT = 288
 const STEP = 16
 
 function makePinia(): Pinia {
@@ -57,7 +57,7 @@ afterEach(() => {
 })
 
 describe('左栏可拖拽调宽 · 分隔条', () => {
-  it('宽屏默认宽度为 290px，并渲染可拖拽分隔条', () => {
+  it('宽屏默认面板宽度为 288px，并渲染可拖拽分隔条', () => {
     const wrapper = mountShell()
     expect(splitter(wrapper).exists()).toBe(true)
     expect(panel(wrapper).attributes('style')).toContain(`width: ${DEFAULT}px`)
@@ -71,10 +71,10 @@ describe('左栏可拖拽调宽 · 分隔条', () => {
 
   it('拖拽改变宽度并持久化到 localStorage', async () => {
     const wrapper = mountShell()
-    // 默认 290，拖 +100 → 390。
-    await drag(wrapper, 354, 454)
-    expect(panel(wrapper).attributes('style')).toContain('width: 390px')
-    expect(storedWidth()).toBe('390')
+    // 默认 288，拖 +70 → 358。
+    await drag(wrapper, 354, 424)
+    expect(panel(wrapper).attributes('style')).toContain('width: 358px')
+    expect(storedWidth()).toBe('358')
   })
 
   it('拖拽在 MIN/MAX 处夹紧', async () => {
@@ -88,8 +88,8 @@ describe('左栏可拖拽调宽 · 分隔条', () => {
 
   it('双击分隔条复位为默认宽度', async () => {
     const wrapper = mountShell()
-    await drag(wrapper, 354, 474)
-    expect(panel(wrapper).attributes('style')).toContain('width: 410px')
+    await drag(wrapper, 354, 424)
+    expect(panel(wrapper).attributes('style')).toContain('width: 358px')
 
     await splitter(wrapper).trigger('dblclick')
     await nextTick()

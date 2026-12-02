@@ -205,6 +205,14 @@ a:hover {
   font-size: var(--fs-xs);
   white-space: nowrap;
 }
+.topbar-title .chip.conv {
+  border-color: #dce6fb;
+  background: #eef4ff;
+  color: #2457b8;
+}
+.topbar-title .chip.conv b {
+  font-weight: 700;
+}
 .conn {
   display: inline-flex;
   align-items: center;

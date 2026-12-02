@@ -58,6 +58,13 @@ const isEmpty = computed(() => !loading.value && list.value.length === 0)
 <template>
   <div class="conversation-list" data-testid="panel-list">
     <div class="conversation-list__head">
+      <div class="conversation-list__heading">
+        <div>
+          <b>对话工作区</b>
+          <p>{{ list.length }} 个对话 · 选一个查看结果</p>
+        </div>
+        <span class="conversation-list__badge">演示</span>
+      </div>
       <n-button
         type="primary"
         size="small"
@@ -148,8 +155,37 @@ const isEmpty = computed(() => !loading.value && list.value.length === 0)
   min-height: 0;
 }
 .conversation-list__head {
-  padding: 16px;
+  padding: 14px 14px 12px;
   border-bottom: 1px solid var(--n-border-color, #e6e9f0);
+  background: linear-gradient(180deg, #fbfcff 0%, #ffffff 100%);
+}
+.conversation-list__heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.conversation-list__heading b {
+  display: block;
+  color: var(--n-text-color-1, #1f2733);
+  font-size: 13px;
+  line-height: 1.3;
+}
+.conversation-list__heading p {
+  margin: 3px 0 0;
+  color: var(--n-text-color-3, #8a94a6);
+  font-size: 11px;
+  line-height: 1.35;
+}
+.conversation-list__badge {
+  flex: 0 0 auto;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #eef4ff;
+  color: #2f62c9;
+  font-size: 10px;
+  font-weight: 600;
 }
 .conversation-list__body {
   flex: 1 1 auto;
@@ -186,17 +222,26 @@ const isEmpty = computed(() => !loading.value && list.value.length === 0)
   gap: 4px;
   width: 100%;
   padding: 10px 12px;
-  border: none;
+  border: 1px solid transparent;
+  border-left: 3px solid transparent;
   border-radius: 10px;
   background: transparent;
   text-align: left;
   cursor: pointer;
+  transition: 0.15s;
 }
 .conversation-item:hover {
-  background: var(--n-action-color, rgba(0, 0, 0, 0.04));
+  border-color: #e2e7f2;
+  background: #fafbff;
 }
 .conversation-item--active {
-  background: var(--n-primary-color-opacity, rgba(47, 111, 237, 0.1));
+  border-color: #dce6fb;
+  border-left-color: #3d7ef2;
+  background: linear-gradient(90deg, #eef4ff 0%, #f8faff 100%);
+}
+.conversation-item--active .conversation-item__title {
+  color: #2457b8;
+  font-weight: 600;
 }
 .conversation-item__title {
   overflow: hidden;

@@ -221,9 +221,11 @@ export function columnsLayout(
   genres = genres.sort((a, b) => anchorIndex(a.id) - anchorIndex(b.id))
 
   let truncated = false
-  const base = (center ? 1 : 0) + movies.length
+  // 只有用户中心才占用户列；电影/类型中心已在自己的列里，避免重复节点。
+  const centerInUserColumn = center?.type === 'user'
+  const base = movies.length + (centerInUserColumn ? 1 : 0)
   if (base > limit) {
-    movies = movies.slice(0, Math.max(0, limit - (center ? 1 : 0)))
+    movies = movies.slice(0, Math.max(0, limit - (centerInUserColumn ? 1 : 0)))
     users = []
     genres = []
     truncated = true
@@ -236,7 +238,7 @@ export function columnsLayout(
     truncated = true
   }
 
-  const userColumn = center
+  const userColumn = centerInUserColumn && center
     ? [center, ...users.filter((node) => node.id !== center.id)]
     : users
   const visible = [...userColumn, ...movies, ...genres]

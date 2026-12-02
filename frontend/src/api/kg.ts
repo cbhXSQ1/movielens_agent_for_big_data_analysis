@@ -297,6 +297,9 @@ export interface KgSubgraphParams {
   depth?: 1 | 2 | number
   nodeLimit?: number
   minRating?: number
+  minUsers?: number
+  minMovies?: number
+  minGenres?: number
   kgVersion?: string
 }
 
@@ -354,6 +357,9 @@ export function getKgSubgraph(
     depth: params.depth,
     node_limit: params.nodeLimit,
     min_rating: params.minRating,
+    min_users: params.minUsers,
+    min_movies: params.minMovies,
+    min_genres: params.minGenres,
     kg_version: params.kgVersion,
   }
   return getJson<KgSubgraphResponse>('/api/kg/subgraph', {

@@ -22,6 +22,12 @@ function statusLabel(version: KgVersionSummary): string {
   }
   return map[version.status] ?? textOf(version.status, '未知')
 }
+
+function displayTime(value: unknown): string {
+  const text = textOf(value, '—')
+  // demo 只展示到分钟；ISO 的 T/秒在后半段只会把版本卡撑成两行。
+  return text.replace('T', ' ').slice(0, 16)
+}
 </script>
 
 <template>
@@ -55,7 +61,7 @@ function statusLabel(version: KgVersionSummary): string {
         </span>
       </span>
       <span class="kg-version__meta">
-        {{ textOf(version.data_version, '—') }} · {{ textOf(version.created_at, '—') }}
+        {{ textOf(version.data_version, '—') }} · {{ displayTime(version.created_at) }}
       </span>
     </button>
   </div>
@@ -66,11 +72,19 @@ function statusLabel(version: KgVersionSummary): string {
   display: flex;
   flex-direction: column;
   gap: 5px;
+  max-height: 205px;
+  overflow-y: auto;
+  padding-right: 2px;
 }
 .kg-versions__head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
   display: flex;
   align-items: center;
   justify-content: space-between;
+  padding-bottom: 3px;
+  background: var(--n-color, #fff);
 }
 .kg-versions__title {
   color: var(--n-text-color-3, #999);
@@ -90,11 +104,11 @@ function statusLabel(version: KgVersionSummary): string {
   cursor: pointer;
 }
 .kg-version:hover {
-  border-color: var(--n-primary-color, #2f6fed);
+  border-color: var(--purple, #8b5cf0);
 }
 .kg-version--active {
-  border-color: var(--n-primary-color, #2f6fed);
-  background: #f7faff;
+  border-color: var(--purple, #8b5cf0);
+  background: #fbfaff;
 }
 .kg-version__row {
   display: flex;
@@ -107,7 +121,7 @@ function statusLabel(version: KgVersionSummary): string {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: var(--fs-xs, 11px);
+  font-size: 10.5px;
   font-weight: 600;
 }
 .kg-version__tag {
@@ -123,8 +137,11 @@ function statusLabel(version: KgVersionSummary): string {
   color: #279268;
 }
 .kg-version__meta {
+  overflow: hidden;
   color: var(--n-text-color-3, #999);
-  font-size: var(--fs-xs, 10px);
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .kg-link {
   border: 0;

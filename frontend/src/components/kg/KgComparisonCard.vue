@@ -221,4 +221,12 @@ const hasAri = computed(() => numberOf(block.value.ari) !== null)
   color: #c0392b;
   font-weight: 700;
 }
+/* 仅配色：对照 = 琥珀 */
+.kg-card-head h3 {
+  color: #8a5a08;
+}
+.kg-tag {
+  background: #fff4df;
+  color: #8a5a08;
+}
 </style>
