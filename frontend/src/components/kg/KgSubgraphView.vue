@@ -350,33 +350,19 @@ async function recalc(): Promise<void> {
   }
 }
 
-const typeCounts = computed(() => {
-  const counts = { user: 0, movie: 0, genre: 0 }
-  for (const node of layout.value.nodes) {
-    if (node.type in counts) counts[node.type as keyof typeof counts] += 1
-  }
-  return counts
-})
+const floorNote = computed(
+  () => `下限 用户≥${minUsers.value} / 电影≥${minMovies.value} / 类型≥${minGenres.value}`,
+)
 
-function typeCount(key: string): number {
-  return typeCounts.value[key as 'user' | 'movie' | 'genre'] ?? 0
-}
-
-const floorNote = computed(() => {
-  const actual = typeCounts.value
-  return `下限 用户≥${minUsers.value}（实际 ${actual.user}） · 电影≥${minMovies.value}（实际 ${actual.movie}） · 类型≥${minGenres.value}（实际 ${actual.genre}）`
-})
-
-const columnHeaders = computed(() => {
-  const counts = typeCounts.value
-  return [
-    { key: 'user', label: '用户', x: 128, count: counts.user },
-    { key: 'movie', label: '电影', x: 400, count: counts.movie },
-    { key: 'genre', label: '类型', x: 664, count: counts.genre },
+const columnHeaders = computed(() =>
+  [
+    { key: 'user', label: '用户', x: 128 },
+    { key: 'movie', label: '电影', x: 400 },
+    { key: 'genre', label: '类型', x: 664 },
   ]
     .filter((column) => column.key !== 'genre' || depth.value >= 2)
-    .filter((column) => selectedTypes.value.includes(column.key))
-})
+    .filter((column) => selectedTypes.value.includes(column.key)),
+)
 
 const hasData = computed(() => layout.value.nodes.length > 0)
 
@@ -435,7 +421,7 @@ defineExpose({ focusOn, exitFocus })
               :data-testid="`kg-type-${type.key}`"
               @change="ensureTypeSelected"
             />
-            {{ type.label }} · {{ typeCount(type.key) }}
+            {{ type.label }}
           </label>
         </div>
       </div>
@@ -504,7 +490,7 @@ defineExpose({ focusOn, exitFocus })
                 :fill="column.key === 'user' ? '#8B5CF0' : column.key === 'movie' ? '#3D7EF2' : '#279268'"
                 font-size="11" font-weight="700"
               >
-                {{ column.label }} · {{ column.count }}
+                {{ column.label }}
               </text>
             </g>
           </template>
