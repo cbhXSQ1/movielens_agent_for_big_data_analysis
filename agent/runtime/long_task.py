@@ -95,6 +95,9 @@ TOOL_TASK_NAMES = {
     "train_classifier": "用户高分分类模型训练",
     "cluster_users": "用户偏好画像聚类",
     "reduce_dimensions": "用户画像降维",
+    # 迭代三：构图是唯一的长任务（远端以 kg_version 作 task_id 受理，状态经
+    # `get_kg_status` 查询 —— 见 `KgBuildProbe`）。八项分析是秒级同步调用，不登记。
+    "build_knowledge_graph": "电影知识图谱构建",
 }
 
 
@@ -409,6 +412,38 @@ class LongTaskManager(object):
             self._poller.ensure_running()
         return task_view(record)
 
+    # -- 分析结果登记（迭代三）--------------------------------------------
+    def record_analysis(self, conversation_id, result, name=None, summary=None,
+                        tool_name="kg_analysis", args=None):
+        """把一轮的图谱分析结果登记成一条**已完成**记录，并推结构化结果。
+
+        为什么需要：八项分析是秒级同步调用，不创建长任务；但结果板块只能经
+        `result_payload` 到前端（`KgResultBlocks` 读 `blocks.*`）。这里用一条已完成
+        记录承载「本轮分析结果集」——任务列表可见、`GET …/result` 可补拉、刷新不丢；
+        结果本身仍是工具真实返回，不加工、不补数。
+        """
+        envelope = dict(result or {})
+        with self._lock:
+            self._counter += 1
+            agent_task_id = "LT-%04d" % self._counter
+            record = new_record(agent_task_id, conversation_id, tool_name,
+                                args or {}, envelope)
+            record["name"] = name or record.get("name")
+            record["summary"] = summary or record.get("summary")
+            record["status"] = SUCCEEDED
+            record["stage"] = STATUS_CN[SUCCEEDED]
+            record["progress_percent"] = 100
+            record["result"] = envelope
+            record["released"] = True
+            record["note"] = "同一轮图谱分析的结果集（含算法对照）"
+            record["updated_at"] = time.time()
+            self._save(conversation_id, record)
+        self._emit_status(conversation_id, record)
+        self._streams.emit(conversation_id, RESULT_PAYLOAD,
+                           result_payload(record, envelope))
+        self._collect_artifacts(conversation_id, envelope=envelope)
+        return task_view(record)
+
     # -- 完成与唤醒（T4.2）------------------------------------------------
     def complete(self, conversation_id, agent_task_id, result=None,
                  status=SUCCEEDED, provider=None, facts=None):
@@ -517,7 +552,8 @@ class LongTaskManager(object):
                                result_payload(record, result))
         # 到达终态后再收集一次产物：此刻报告 / 指标 / 清洗文件等已落盘，
         # 新增的推 `artifact_added` 并持久化（续写路径会再收集一次，只补新增）。
-        self._collect_artifacts(conversation_id)
+        # `result` 一并交过去：构图 / 分析结果信封自带 `artifacts[]`，产物引用从它来。
+        self._collect_artifacts(conversation_id, envelope=result)
         return task_view(record)
 
     # -- 用户手动中止 -------------------------------------------------------
@@ -538,8 +574,12 @@ class LongTaskManager(object):
                              stage=STATUS_CN[ABORTED],
                              note=note or "用户手动中止")
 
-    def _collect_artifacts(self, conversation_id):
-        """到达终态时收集产物（复用 Runtime 的回合收尾逻辑；无运行时则跳过）。"""
+    def _collect_artifacts(self, conversation_id, envelope=None):
+        """到达终态时收集产物（复用 Runtime 的回合收尾逻辑；无运行时则跳过）。
+
+        `envelope`：本次结果信封（构图 / 分析结果自带 `artifacts[]`），交给运行时
+        归一化成 `kg_file` / `kg_result_file` 产物引用；没有就不传。
+        """
         runtime = self._runtime
         if runtime is None:
             return
@@ -548,7 +588,8 @@ class LongTaskManager(object):
             return self._streams.emit(conversation_id, event_type, data)
 
         try:
-            runtime._finalize_turn(conversation_id, {}, publish)
+            runtime._finalize_turn(conversation_id, {}, publish,
+                                   extra_envelopes=[envelope] if envelope else None)
         except Exception:
             pass
 
@@ -840,6 +881,18 @@ class DriverTaskProbe(object):
         return None
 
 
+#: 构图任务（`build_knowledge_graph`）在远端的 `status` 取值 → Agent 侧状态机。
+#: 远端以 `kg_version` 作 task_id，状态经 `get_kg_status` 查询（不是 `get_task_status`）。
+KG_STATUS_MAP = {
+    "queued": QUEUED,
+    "running": RUNNING,
+    "succeeded": SUCCEEDED,
+    "failed": FAILED,
+    "aborted": ABORTED,
+    "canceled": ABORTED,
+}
+
+
 class RemoteTaskProbe(object):
     """远端探针：用 MCP 客户端的 `get_task_status`（必要时补 `get_task_result`）查状态。
 
@@ -855,6 +908,8 @@ class RemoteTaskProbe(object):
         self._client = client
 
     def probe(self, record):
+        if (record or {}).get("tool") == "build_knowledge_graph":
+            return self._probe_kg(record)
         hadoop_id = (record or {}).get("hadoop_task_id")
         if not hadoop_id:
             return None
@@ -876,6 +931,39 @@ class RemoteTaskProbe(object):
         }
         if seen["status"] == SUCCEEDED:
             seen["result"] = self._result(hadoop_id)
+        return seen
+
+    def _probe_kg(self, record):
+        """构图任务探针：`get_kg_status(kg_version=…)` 才是远端的真实状态来源。
+
+        远端构图受理时回传的 `task_id` 就是 `kg_version`，`get_task_status` 查不到它；
+        因此单独走一条查询。状态取值见 `KG_STATUS_MAP`，取值陌生时按「仍在运行」处理
+        （不替执行侧断言终态）；`kg_status.ready` 为真时视为成功并带回完整结果信封
+        （`kg_status` / `artifacts` / `params` 供 `result_payload` 透传）。
+        """
+        kg_version = (record or {}).get("hadoop_task_id")
+        args = {"kg_version": kg_version} if kg_version else {}
+        try:
+            envelope = self._client.call_tool("get_kg_status", args)
+        except Exception:
+            return None
+        if not isinstance(envelope, dict) or not envelope.get("ok"):
+            return None
+        status = envelope.get("status")
+        mapped = KG_STATUS_MAP.get(str(status or "").lower())
+        kg_status = envelope.get("kg_status")
+        if mapped is None:
+            mapped = (SUCCEEDED if isinstance(kg_status, dict) and kg_status.get("ready")
+                      else RUNNING)
+        seen = {
+            "status": mapped,
+            "stage": envelope.get("stage") or envelope.get("status_cn"),
+            "progress_percent": envelope.get("progress_percent"),
+            "message": envelope.get("message"),
+            "errors": envelope.get("errors"),
+        }
+        if mapped in (SUCCEEDED, FAILED):
+            seen["result"] = envelope
         return seen
 
     def _result(self, hadoop_id):

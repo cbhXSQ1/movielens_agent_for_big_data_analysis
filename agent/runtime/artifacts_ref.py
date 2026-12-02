@@ -49,6 +49,10 @@ CATEGORY_OTHER = "其它"
 
 SOURCE_TASK_FILE = "task_file"
 SOURCE_SCHEME = "scheme"
+#: 迭代三图谱产物：构图产出的图谱文件，以及分析结果目录下的结果文件
+#: （远端 `/download/kg/...` 与 `/download/kg-result/...` 两条路由各认一种）。
+SOURCE_KG_FILE = "kg_file"
+SOURCE_KG_RESULT_FILE = "kg_result_file"
 
 KIND_SCHEME = "scheme"
 
@@ -292,6 +296,69 @@ def build_scheme_artifact(name):
         "path": None,
         "scheme_name": base,
     }
+
+
+def build_kg_artifact(entry, kg_version=None, result_id=None,
+                      source=SOURCE_KG_RESULT_FILE):
+    """造一条图谱产物引用（`id` 以结果编号 / 图谱版本打头，跨结果同名不互相顶掉）。
+
+    `path` 是相对**该结果目录**（分析）或**图谱目录**（构图）的路径，下载时由
+    `/api/kg/download` 或 `/api/kg/results/download` 拼上 owner 使用。
+    带 `remote_source=True`：与服务端清单同义，恢复时跳过本机「内部文件」过滤。
+    """
+    if not isinstance(entry, dict):
+        return None
+    rel = normalize(entry.get("path"))
+    if not rel:
+        return None
+    owner = result_id or kg_version or "kg"
+    return {
+        "id": "kg:%s:%s" % (owner, rel),
+        "title": entry.get("title") or friendly_title(rel),
+        "category": entry.get("category") or category_of(rel),
+        "kind": entry.get("kind") or kind_of_task_file(rel),
+        "source": source,
+        "task_id": None,
+        "path": rel,
+        "scheme_name": None,
+        "kg_version": kg_version,
+        "result_id": result_id,
+        "remote_source": True,
+    }
+
+
+def collect_kg_artifacts(envelopes):
+    """从一批图谱信封的 `artifacts[]` 造产物引用（构图 → `kg_file`，分析 → `kg_result_file`）。
+
+    信封里的 `artifacts[]` 已是服务端产品清单（形状见数据契约 §4.6），这里只归一化出
+    前端要的稳定 `id` / 来源 / 所属版本与结果编号；重复条目按 `id` 去掉。
+    """
+    out = []
+    for envelope in envelopes or []:
+        if not isinstance(envelope, dict):
+            continue
+        entries = envelope.get("artifacts")
+        if not isinstance(entries, list):
+            continue
+        kg_version = envelope.get("kg_version")
+        task_type = envelope.get("task_type")
+        status = envelope.get("kg_status")
+        if task_type == "knowledge_graph" or isinstance(status, dict):
+            source, result_id = SOURCE_KG_FILE, None
+            if isinstance(status, dict):
+                kg_version = kg_version or status.get("kg_version")
+        else:
+            block = envelope.get(task_type) if isinstance(task_type, str) else None
+            block = block if isinstance(block, dict) else {}
+            result_id = block.get("result_id") or envelope.get("result_id")
+            kg_version = kg_version or block.get("kg_version")
+            source = SOURCE_KG_RESULT_FILE
+        for entry in entries:
+            item = build_kg_artifact(entry, kg_version=kg_version,
+                                     result_id=result_id, source=source)
+            if item is not None:
+                out.append(item)
+    return dedupe(out)
 
 
 # ---------------------------------------------------------------------------

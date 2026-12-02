@@ -30,14 +30,14 @@ from langgraph.checkpoint.sqlite import SqliteSaver
 from .. import explain, llm, protocol, tool_facts, tools
 from ..llm import ModelError, NOT_CONFIGURED
 from . import artifacts_ref
+from . import kg_compare
 from .artifacts import ArtifactStore
 from .graph import MAX_LOOP_SECONDS, NullProvider, build_graph, envelope_of
-from .long_task import (LongTaskManager, completion_message, kg_blocks,
-                        result_payload as build_result_payload, task_view)
+from .long_task import LongTaskManager, completion_message, task_view
 from .offline import run_offline
 from .store import ConversationStore, auto_title, open_connection, summarize
 from .stream import (ARTIFACT_ADDED, ERROR, MESSAGE_DELTA, MESSAGE_DONE,
-                     NODE_ADDED, RESULT_PAYLOAD, StreamHub)
+                     NODE_ADDED, StreamHub)
 from .tool_exec import LocalToolBackend, LongTaskBackend, build_tool_backend
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
@@ -47,6 +47,11 @@ _AGENT_DIR = os.path.dirname(_HERE)
 DEFAULT_VAR_DIR = os.path.join(_AGENT_DIR, "var")
 DEFAULT_DB_PATH = os.path.join(DEFAULT_VAR_DIR, "agent_runtime.sqlite")
 DEFAULT_ARTIFACT_DIR = os.path.join(DEFAULT_VAR_DIR, "artifacts")
+
+#: 回合内「工具信封」的临时携带键：`_finish_turn` 放进去，`_finalize_turn` 取出来
+#: （图谱分析结果不在任务目录里，产物引用要从信封自带清单拿）。收尾前必定弹出，
+#: 不进入对外信封。
+_KG_ENVELOPES_KEY = "_kg_envelopes"
 
 
 def default_provider_factory():
@@ -605,23 +610,34 @@ class Runtime(object):
 
     # ---------------------------------------------------------------- 产物引用
     def _finalize_turn(self, conversation_id, result, publish,
-                       extra_task_ids=None, extra_args_list=None):
+                       extra_task_ids=None, extra_args_list=None,
+                       extra_envelopes=None):
         """回合收尾（四条路径共用）：并入长任务视图，再收集产物引用。
 
         产物引用（接口文档 §3.12）：只对**新增**产物发 `artifact_added` 事件，
         并把**完整列表**放进回合信封的 `artifacts` 字段（加性），同时持久化进对话
         上下文（`context_json`），供刷新 / 切换对话恢复。
+
+        `extra_envelopes`：本轮工具信封（图谱分析结果等**不落任务目录**的产物来源），
+        由 `_finish_turn` 放进 `result[_KG_ENVELOPES_KEY]` 传下来。
         """
+        if extra_envelopes is None:
+            extra_envelopes = result.pop(_KG_ENVELOPES_KEY, None)
+        else:
+            result.pop(_KG_ENVELOPES_KEY, None)
         self._with_long_tasks(conversation_id, result)
         return self._collect_artifacts(
             conversation_id, publish, result,
-            extra_task_ids=extra_task_ids, extra_args_list=extra_args_list)
+            extra_task_ids=extra_task_ids, extra_args_list=extra_args_list,
+            extra_envelopes=extra_envelopes)
 
     def _gather_artifact_refs(self, conversation_id, extra_task_ids=None,
-                              extra_args_list=None):
+                              extra_args_list=None, extra_envelopes=None):
         """收集这一段对话到目前为止可用的产物引用。
 
         返回 `(完整列表, 新增列表, 任务编号列表)`；任务目录 / 方案文件不存在就跳过。
+        图谱分析的产物来自信封自带的 `artifacts[]`（`kg_result_file` / `kg_file`），
+        与任务文件同一套去重与标题去歧义。
         """
         conv = self.store.get_conversation(conversation_id) or {}
         context = conv.get("context") or {}
@@ -637,6 +653,7 @@ class Runtime(object):
                 task_id, client=self.mcp_client))
         items.extend(artifacts_ref.collect_scheme_artifacts(
             schemes, client=self.mcp_client))
+        items.extend(artifacts_ref.collect_kg_artifacts(extra_envelopes))
         incoming = artifacts_ref.dedupe(items)
         # 防御性再过滤：旧对话可能在过滤规则上线前就把内部文件存进了产物列表。
         known = artifacts_ref.strip_internal(context.get("artifacts"))
@@ -660,12 +677,14 @@ class Runtime(object):
         return artifacts_ref.disambiguate_titles(artifacts_ref.strip_internal(raw))
 
     def _collect_artifacts(self, conversation_id, publish, result,
-                           extra_task_ids=None, extra_args_list=None):
+                           extra_task_ids=None, extra_args_list=None,
+                           extra_envelopes=None):
         """把产物引用并入回合结果、发新增事件、持久化完整列表。"""
         try:
             full, added, task_ids = self._gather_artifact_refs(
                 conversation_id, extra_task_ids=extra_task_ids,
-                extra_args_list=extra_args_list)
+                extra_args_list=extra_args_list,
+                extra_envelopes=extra_envelopes)
         except Exception:                              # 收集失败不影响回合
             result.setdefault("artifacts", [])
             return result
@@ -725,6 +744,42 @@ class Runtime(object):
         publish(NODE_ADDED, **_node_payload(assistant_node))
         return user_node, assistant_node
 
+    def _record_kg_analysis(self, conversation_id, envelopes):
+        """把本轮图谱分析结果登记成一条**已完成**记录（任务列表可见、结果可补拉）。
+
+        只搬真实字段：板块由 `kg_compare.collect_blocks` 汇总，算法对照由
+        `kg_compare.build_comparison` 配对；本轮没有分析板块时什么都不做（不造空壳）。
+        """
+        if self.long_tasks is None or not envelopes:
+            return None
+        try:
+            blocks = kg_compare.collect_blocks(envelopes)
+        except Exception:
+            return None
+        if not blocks:
+            return None
+        payload = dict(blocks)
+        try:
+            comparison = kg_compare.build_comparison(envelopes)
+        except Exception:
+            comparison = None
+        if comparison is not None:
+            payload["comparison"] = comparison
+        artifacts = []
+        for envelope in envelopes:
+            entries = envelope.get("artifacts") if isinstance(envelope, dict) else None
+            if isinstance(entries, list):
+                artifacts.extend(entries)
+        if artifacts:
+            payload.setdefault("artifacts", artifacts)
+        name, summary = kg_compare.describe(payload)
+        try:
+            self.long_tasks.record_analysis(conversation_id, payload,
+                                            name=name, summary=summary)
+        except Exception:
+            return None
+        return payload
+
     def _finish_turn(self, conversation_id, user_node, assistant_node, result,
                      publish):
         """回合结束：错误/上限/拦截转入 _finish_error，否则回填并推 message_done。
@@ -753,6 +808,8 @@ class Runtime(object):
         info_steps = [{"tool": note.get("tool"), "ok": note.get("ok"),
                        "envelope": envelope_of(note, self.artifacts)}
                       for note in steps]
+        envelopes = [item.get("envelope") or {} for item in info_steps]
+        self._record_kg_analysis(conversation_id, envelopes)
         task_id, started = protocol.task_info({"steps": info_steps})
         assistant_node = self.store.update_node(
             assistant_node["id"], summary=summarize(final_text), content=final_text)
@@ -764,29 +821,6 @@ class Runtime(object):
         self.store.update_conversation(
             conversation_id, current_node_id=assistant_node["id"])
         publish(MESSAGE_DONE, node_id=assistant_node["id"], text=final_text)
-        # 迭代三：同步 KG 工具的 result_payload（长任务由 LongTaskManager 推）。
-        # 一轮多次调用时按板块键合并；只透传信封里真实存在的板块。
-        kg = {}
-        for item in info_steps:
-            envelope = item.get("envelope")
-            if isinstance(envelope, dict):
-                kg.update(kg_blocks(envelope))
-        if kg:
-            record = {
-                "agent_task_id": None,
-                "hadoop_task_id": None,
-                "conversation_id": conversation_id,
-                "tool": None,
-                "args": {},
-                "name": "知识图谱分析",
-                "summary": "知识图谱分析结果",
-                "status": "succeeded",
-                "stage": "成功",
-                "progress_percent": 100,
-                "estimated_seconds": None,
-                "updated_at": time.time(),
-            }
-            publish(RESULT_PAYLOAD, **build_result_payload(record, kg))
         note = "由大模型编排 %d 步工具调用，数字均来自工具结果" % len(steps)
         if guard_warning:
             note = ("由大模型编排 %d 步工具调用；部分数字未能在工具结果中找到"
@@ -800,6 +834,8 @@ class Runtime(object):
                 "error": None,
                 "guard_warning": guard_warning or None,
                 "guard_spans": guard_spans,
+                # 收尾时 `_finalize_turn` 取出并弹出：图谱产物的来源信封。
+                _KG_ENVELOPES_KEY: envelopes,
                 "llm": {"used": True, "steps": steps, "note": note}}
 
     def _finish_error(self, conversation_id, assistant_node, error, steps=None,

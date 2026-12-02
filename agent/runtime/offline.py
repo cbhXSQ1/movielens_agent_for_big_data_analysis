@@ -283,7 +283,8 @@ def _finish_ok(runtime, conversation_id, user_node, assistant_node, tool_name,
                "llm": {"used": False, "steps": steps,
                        "note": "离线直调：未经模型，直接执行 %s" % tool_name}}
     return runtime._finalize_turn(conversation_id, result, publish,
-                                  extra_args_list=[arguments])
+                                  extra_args_list=[arguments],
+                                  extra_envelopes=[envelope])
 
 
 def run_offline(runtime, conversation_id, tool_name, params=None,

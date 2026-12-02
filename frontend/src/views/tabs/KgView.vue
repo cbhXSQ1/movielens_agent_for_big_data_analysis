@@ -26,7 +26,11 @@ const ui = useUiStore()
 const { selected, status, statusTask, loading, errors } = storeToRefs(kg)
 const { currentResult, latestResult } = storeToRefs(tasks)
 
-/** 同步 KG 工具的 result_payload 没有 agent_task_id，只会更新 latestResult。 */
+/**
+ * KG 分析结果的 `result_payload` 两种形态都认：Agent 会把一轮分析汇总成一条
+ * 「图谱分析结果」记录（带 agent_task_id），离线/同步透传时也可能没有编号。
+ * 有板块就以 `latestResult` 为准，拿不到再退回当前任务的结果。
+ */
 function hasKgBlocks(value: unknown): boolean {
   const b = isRecord(value) ? value : null
   if (!b) return false
