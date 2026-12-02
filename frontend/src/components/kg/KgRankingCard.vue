@@ -59,7 +59,8 @@ const runSeconds = computed(
 
     <p v-if="!ranking.length" class="kg-empty" data-testid="kg-ranking-empty">本次没有排序结果。</p>
 
-    <table v-else class="kg-table" data-testid="kg-ranking-table">
+    <div v-else class="kg-table-wrap">
+    <table class="kg-table" data-testid="kg-ranking-table">
       <thead>
         <tr>
           <th>名次 / 电影</th>
@@ -85,6 +86,7 @@ const runSeconds = computed(
         </tr>
       </tbody>
     </table>
+    </div>
 
     <p v-if="hasScoreRule" class="kg-score-rule" data-testid="kg-score-meaning">
       {{ textOf(block.score_meaning) }}
@@ -129,8 +131,12 @@ const runSeconds = computed(
   color: var(--n-text-color-2, #4b5563);
   font-size: var(--fs-xs, 11px);
 }
+.kg-table-wrap {
+  overflow-x: auto;
+}
 .kg-table {
   width: 100%;
+  min-width: 520px;
   border-collapse: collapse;
   font-size: var(--fs-sm, 12px);
 }

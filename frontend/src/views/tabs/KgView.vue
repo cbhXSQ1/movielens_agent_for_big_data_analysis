@@ -8,6 +8,7 @@ import { NButton } from 'naive-ui'
 import { useConnectionStore } from '@/stores/connection'
 import { useKgStore } from '@/stores/kg'
 import { useTasksStore } from '@/stores/tasks'
+import { useUiStore } from '@/stores/ui'
 import { useResultBlocks } from '@/composables/useResultBlocks'
 import { asRecord, isRecord, textOf } from '@/components/kg/kgFormat'
 import type { KgEvidence } from '@/api/kg'
@@ -20,10 +21,34 @@ import KgEvidenceDrawer from '@/components/kg/KgEvidenceDrawer.vue'
 const connection = useConnectionStore()
 const kg = useKgStore()
 const tasks = useTasksStore()
+const ui = useUiStore()
 
-const { selected, status, loading, errors } = storeToRefs(kg)
-const { currentResult } = storeToRefs(tasks)
-const { blocks } = useResultBlocks(() => currentResult.value)
+const { selected, status, statusTask, loading, errors } = storeToRefs(kg)
+const { currentResult, latestResult } = storeToRefs(tasks)
+
+/** 同步 KG 工具的 result_payload 没有 agent_task_id，只会更新 latestResult。 */
+function hasKgBlocks(value: unknown): boolean {
+  const b = isRecord(value) ? value : null
+  if (!b) return false
+  return Boolean(
+    b.recommendation ||
+      b.link_analysis ||
+      b.graph_mining ||
+      b.comparison ||
+      b.kg_status ||
+      b.kg_versions ||
+      b.kg_evidence ||
+      b.kg_subgraph,
+  )
+}
+
+const resultSource = computed(() => {
+  const latest = latestResult.value
+  if (latest && hasKgBlocks(latest.blocks)) return latest
+  return currentResult.value
+})
+
+const { blocks } = useResultBlocks(() => resultSource.value)
 
 const resultBlocks = computed<Record<string, unknown> | null>(() => {
   const raw = blocks.value
@@ -103,6 +128,14 @@ function focusFromDrawer(target: KgEvidenceTarget): void {
   drawerOpen.value = false
   void subgraphRef.value?.focusOn(target)
 }
+
+function goBuild(): void {
+  ui.openResources('kg')
+}
+
+function selectVersion(kgVersion: string): void {
+  void kg.selectVersion(kgVersion)
+}
 </script>
 
 <template>
@@ -126,16 +159,22 @@ function focusFromDrawer(target: KgEvidenceTarget): void {
         </div>
       </div>
 
-      <p v-if="!connection.connected" class="kg-offline" data-testid="kg-view-offline">
-        未接入能力服务。连接后可查看图谱状态、结果与子图。
-      </p>
+      <div v-if="!connection.connected" class="kg-offline" data-testid="kg-view-offline">
+        <span>未接入能力服务。连接后可查看图谱状态、结果与子图。</span>
+        <n-button size="tiny" data-testid="kg-view-open-settings" @click="ui.openSettings">
+          打开设置
+        </n-button>
+      </div>
 
       <KgStatusCard
         :status="status"
         :version="selected"
         :loading="loading.status"
         :error="errors.status"
+        :task="statusTask"
+        :build-error="errors.build"
         @retry="refresh"
+        @build="goBuild"
       />
 
       <div v-if="hasAnyResult" class="kg-results">
@@ -144,6 +183,7 @@ function focusFromDrawer(target: KgEvidenceTarget): void {
           :kg-version="selected"
           @evidence="openEvidence"
           @focus="focusFromDrawer"
+          @select-version="selectVersion"
         />
       </div>
 
@@ -186,6 +226,10 @@ function focusFromDrawer(target: KgEvidenceTarget): void {
   font-size: var(--fs-xs, 11px);
 }
 .kg-offline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
   margin: 0 0 10px;
   padding: 8px 11px;
   border-radius: 9px;

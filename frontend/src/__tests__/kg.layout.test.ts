@@ -33,6 +33,15 @@ describe('columnsLayout · 三列', () => {
     expect(movies).toEqual(['m:260', 'm:1210'])
   })
 
+  it('nodeTypes 过滤掉未选中的实体类型', () => {
+    const out = columnsLayout(NODES, EDGES, {
+      centerId: 'u:1',
+      nodeTypes: ['user', 'movie'],
+    })
+    expect(out.nodes.some((n) => n.type === 'genre')).toBe(false)
+    expect(out.nodes.some((n) => n.type === 'movie')).toBe(true)
+  })
+
   it('节点上限截断用户与类型，并标记 truncated', () => {
     const out = columnsLayout(NODES, EDGES, { centerId: 'u:1', limit: 3 })
     expect(out.truncated).toBe(true)
@@ -67,5 +76,13 @@ describe('radialLayout · 径向', () => {
     const out = radialLayout(NODES, EDGES, { centerId: 'u:1', limit: 3 })
     expect(out.truncated).toBe(true)
     expect(out.nodes.find((n) => n.id === 'u:1')).toBeTruthy()
+  })
+
+  it('节点类型过滤同样作用于径向', () => {
+    const out = radialLayout(NODES, EDGES, {
+      centerId: 'u:1',
+      nodeTypes: ['user', 'movie'],
+    })
+    expect(out.nodes.some((n) => n.type === 'genre')).toBe(false)
   })
 })

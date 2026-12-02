@@ -50,6 +50,22 @@ describe('KgSubgraphView · 三列与交互', () => {
     expect(wrapper.find('[data-testid="kg-subgraph-stat"]').text()).toBe('4 节点 / 3 边')
   })
 
+  it('节点可聚焦并用 Enter/Space 查看证据', async () => {
+    const wrapper = mountView()
+    const node = wrapper.findAll('.kg-node')[0]
+    expect(node.attributes('role')).toBe('button')
+    expect(node.attributes('tabindex')).toBe('0')
+
+    await node.trigger('keydown', { key: 'Enter' })
+    expect(wrapper.emitted('evidence')?.[0]?.[0]).toMatchObject({
+      entityType: 'user',
+      entityId: '1',
+    })
+
+    await node.trigger('keydown', { key: ' ' })
+    expect(wrapper.emitted('evidence')).toHaveLength(2)
+  })
+
   it('单击节点在 220ms 后发出证据事件', async () => {
     const wrapper = mountView()
     await wrapper.findAll('.kg-node')[0].trigger('click')
@@ -90,6 +106,16 @@ describe('KgSubgraphView · 三列与交互', () => {
     await wrapper.find('[data-testid="kg-depth"]').setValue(1)
     expect(wrapper.find('[data-testid="kg-column-genre"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="kg-column-movie"]').exists()).toBe(true)
+  })
+
+  it('取消“类型”后隐藏类型列与类型节点', async () => {
+    const wrapper = mountView()
+    await wrapper.find('[data-testid="kg-type-genre"]').setValue(false)
+
+    expect(wrapper.find('[data-testid="kg-column-genre"]').exists()).toBe(false)
+    expect(
+      wrapper.findAll('.kg-node').some((node) => node.text().includes('Action')),
+    ).toBe(false)
   })
 
   it('远端 stats 的计数与截断标记优先展示', () => {

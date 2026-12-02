@@ -32,11 +32,12 @@ from ..llm import ModelError, NOT_CONFIGURED
 from . import artifacts_ref
 from .artifacts import ArtifactStore
 from .graph import MAX_LOOP_SECONDS, NullProvider, build_graph, envelope_of
-from .long_task import LongTaskManager, completion_message, task_view
+from .long_task import (LongTaskManager, completion_message, kg_blocks,
+                        result_payload as build_result_payload, task_view)
 from .offline import run_offline
 from .store import ConversationStore, auto_title, open_connection, summarize
 from .stream import (ARTIFACT_ADDED, ERROR, MESSAGE_DELTA, MESSAGE_DONE,
-                     NODE_ADDED, StreamHub)
+                     NODE_ADDED, RESULT_PAYLOAD, StreamHub)
 from .tool_exec import LocalToolBackend, LongTaskBackend, build_tool_backend
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
@@ -763,6 +764,29 @@ class Runtime(object):
         self.store.update_conversation(
             conversation_id, current_node_id=assistant_node["id"])
         publish(MESSAGE_DONE, node_id=assistant_node["id"], text=final_text)
+        # 迭代三：同步 KG 工具的 result_payload（长任务由 LongTaskManager 推）。
+        # 一轮多次调用时按板块键合并；只透传信封里真实存在的板块。
+        kg = {}
+        for item in info_steps:
+            envelope = item.get("envelope")
+            if isinstance(envelope, dict):
+                kg.update(kg_blocks(envelope))
+        if kg:
+            record = {
+                "agent_task_id": None,
+                "hadoop_task_id": None,
+                "conversation_id": conversation_id,
+                "tool": None,
+                "args": {},
+                "name": "知识图谱分析",
+                "summary": "知识图谱分析结果",
+                "status": "succeeded",
+                "stage": "成功",
+                "progress_percent": 100,
+                "estimated_seconds": None,
+                "updated_at": time.time(),
+            }
+            publish(RESULT_PAYLOAD, **build_result_payload(record, kg))
         note = "由大模型编排 %d 步工具调用，数字均来自工具结果" % len(steps)
         if guard_warning:
             note = ("由大模型编排 %d 步工具调用；部分数字未能在工具结果中找到"

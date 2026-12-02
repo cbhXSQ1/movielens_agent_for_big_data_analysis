@@ -71,6 +71,20 @@ STATUS_CN = {
 #: 迭代二 ML 结果板块：远端 `task_type` 取值 → 同名板块键（数据契约 §3.1）。
 ML_TASK_TYPES = ("classification", "clustering", "dimensionality_reduction")
 
+#: 迭代三 KG 结果板块：远端信封里的顶层键 → 前端 `blocks` 同名键。
+#: 只透传，不重算；缺席不建空壳（与 spec §9 一致）。
+KG_BLOCK_KEYS = (
+    "kg_status", "kg_versions", "recommendation", "graph_mining",
+    "link_analysis", "kg_evidence", "kg_subgraph", "comparison",
+)
+
+
+def kg_blocks(result):
+    """从工具信封里挑出 KG 结果板块；缺席或显式 null 的不建键。"""
+    result = result or {}
+    return {key: result[key] for key in KG_BLOCK_KEYS
+            if key in result and result[key] is not None}
+
 #: 工具 → 给人看的任务名（接口文档 §3.8「名称」：Agent 依据任务内容生成）
 TOOL_TASK_NAMES = {
     "start_cleaning_task": "数据清洗与评分",
@@ -334,6 +348,8 @@ def result_payload(record, result):
     task_type = result.get("task_type")
     if task_type in ML_TASK_TYPES and result.get("metrics") is not None:
         blocks[task_type] = result["metrics"]
+    # 迭代三：KG 分析结果（推荐/排序/社区/证据/子图/对照/状态/版本）
+    blocks.update(kg_blocks(result))
     return {
         "ok": record.get("status") == SUCCEEDED,
         "task": task_view(record),

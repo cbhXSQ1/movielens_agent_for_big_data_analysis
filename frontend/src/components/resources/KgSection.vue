@@ -7,6 +7,7 @@ import { useConnectionStore } from '@/stores/connection'
 import { useKgStore } from '@/stores/kg'
 import { useModelsStore } from '@/stores/models'
 import { useResourcesStore } from '@/stores/resources'
+import { useUiStore } from '@/stores/ui'
 import { kgDownloadUrl, kgResultDownloadUrl } from '@/api/kg'
 import type { KgArtifact, KgBuildRequest } from '@/api/kg'
 import KgVersionList from '@/components/kg/KgVersionList.vue'
@@ -16,6 +17,7 @@ const connection = useConnectionStore()
 const kg = useKgStore()
 const resources = useResourcesStore()
 const models = useModelsStore()
+const ui = useUiStore()
 
 const { versions, selected, loading, errors, buildState, artifacts } = storeToRefs(kg)
 const { published } = storeToRefs(resources)
@@ -26,6 +28,11 @@ const dataVersions = computed(() =>
 )
 
 const versionLoading = computed(() => loading.value.versions)
+
+/** 已有受理版本但轮询失败/超时时，允许重新查询进度。 */
+const canRetry = computed(
+  () => Boolean(buildState.value?.kgVersion && errors.value.build),
+)
 
 function load(): void {
   if (!connection.connected) return
@@ -60,9 +67,12 @@ function downloadUrl(artifact: KgArtifact): string | null {
       <n-spin :show="versionLoading" size="small" />
     </header>
 
-    <p v-if="!connection.connected" class="resource-note" data-testid="kg-section-offline">
-      未接入能力服务。连接后可查看图谱版本与构图进度。
-    </p>
+    <div v-if="!connection.connected" class="kg-offline" data-testid="kg-section-offline">
+      <span>未接入能力服务。连接后可查看图谱版本与构图进度。</span>
+      <button type="button" class="kg-offline__btn" data-testid="kg-section-open-settings" @click="ui.openSettings">
+        打开设置
+      </button>
+    </div>
 
     <template v-else>
       <KgVersionList
@@ -80,7 +90,9 @@ function downloadUrl(artifact: KgArtifact): string | null {
         :loading="loading.build"
         :progress="buildState"
         :error="errors.build"
+        :retryable="canRetry"
         @submit="submit"
+        @retry="kg.retryPolling"
       />
 
       <div class="kg-artifacts">
@@ -133,6 +145,26 @@ function downloadUrl(artifact: KgArtifact): string | null {
   color: var(--n-text-color-3, #999);
   font-size: var(--fs-sm, 12px);
   line-height: 1.6;
+}
+.kg-offline {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 7px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #fff3dd;
+  color: #a5650a;
+  font-size: var(--fs-sm, 12px);
+}
+.kg-offline__btn {
+  padding: 3px 8px;
+  border: 1px solid #ecd3a5;
+  border-radius: 7px;
+  background: #fff;
+  color: #a5650a;
+  font-size: var(--fs-xs, 11px);
+  cursor: pointer;
 }
 .resource-note--title {
   color: var(--n-text-color-3, #999);

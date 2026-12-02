@@ -41,6 +41,8 @@ export interface LayoutOptions {
   limit?: number
   minRating?: number
   centerId?: string
+  /** 只保留这些实体类型；空数组/缺省表示全部。 */
+  nodeTypes?: string[]
 }
 
 const TYPE_ORDER: Record<string, number> = { user: 0, movie: 1, genre: 2 }
@@ -111,6 +113,16 @@ export function normalizeEdges(value: unknown): KgRawEdge[] {
   return out
 }
 
+function filterNodes(
+  rawNodes: unknown,
+  nodeTypes: string[] | undefined,
+): KgRawNode[] {
+  const nodes = normalizeNodes(rawNodes)
+  const allowed =
+    nodeTypes && nodeTypes.length ? new Set(nodeTypes) : null
+  return allowed ? nodes.filter((node) => allowed.has(node.type)) : nodes
+}
+
 function filterByRating(edges: KgRawEdge[], minRating: number): KgRawEdge[] {
   if (minRating <= 1) return edges
   return edges.filter(
@@ -154,7 +166,7 @@ export function columnsLayout(
   const depth = options.depth ?? 2
   const minRating = options.minRating ?? 1
 
-  const allNodes = normalizeNodes(rawNodes)
+  const allNodes = filterNodes(rawNodes, options.nodeTypes)
   if (allNodes.length === 0) return emptyResult()
   const allEdges = filterByRating(normalizeEdges(rawEdges), minRating)
 
@@ -288,7 +300,7 @@ export function radialLayout(
   const depth = Math.min(2, Math.max(1, options.depth ?? 2))
   const minRating = options.minRating ?? 1
 
-  const allNodes = normalizeNodes(rawNodes)
+  const allNodes = filterNodes(rawNodes, options.nodeTypes)
   if (allNodes.length === 0) return emptyResult()
   const allEdges = filterByRating(normalizeEdges(rawEdges), minRating)
   const centerId = pickCenter(allNodes, options.centerId)

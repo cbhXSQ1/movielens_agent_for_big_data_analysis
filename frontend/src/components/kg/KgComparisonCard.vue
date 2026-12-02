@@ -85,7 +85,8 @@ const hasAri = computed(() => numberOf(block.value.ari) !== null)
       <span v-if="hasAri">ARI {{ fixed(block.ari, 4) }}</span>
     </div>
 
-    <table v-if="metricDeltas.length || resourceDeltas.length" class="kg-table">
+    <div v-if="metricDeltas.length || resourceDeltas.length" class="kg-table-wrap">
+    <table class="kg-table">
       <thead>
         <tr><th>指标</th><th>左</th><th>右</th><th>差值</th></tr>
       </thead>
@@ -108,6 +109,7 @@ const hasAri = computed(() => numberOf(block.value.ari) !== null)
         </tr>
       </tbody>
     </table>
+    </div>
   </section>
 </template>
 
@@ -187,8 +189,12 @@ const hasAri = computed(() => numberOf(block.value.ari) !== null)
   color: var(--n-text-color-2, #4b5563);
   font-size: var(--fs-sm, 12px);
 }
+.kg-table-wrap {
+  overflow-x: auto;
+}
 .kg-table {
   width: 100%;
+  min-width: 480px;
   border-collapse: collapse;
   font-size: var(--fs-sm, 12px);
 }

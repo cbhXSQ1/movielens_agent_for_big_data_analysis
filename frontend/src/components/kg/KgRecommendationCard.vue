@@ -81,7 +81,8 @@ function pathsOf(item: Record<string, unknown>): Array<Record<string, unknown>> 
 
     <p v-if="!items.length" class="kg-empty" data-testid="kg-rec-empty">本次没有可推荐项。</p>
 
-    <table v-else class="kg-table" data-testid="kg-rec-table">
+    <div v-else class="kg-table-wrap">
+    <table class="kg-table" data-testid="kg-rec-table">
       <thead>
         <tr>
           <th>名次 / 电影</th>
@@ -140,6 +141,7 @@ function pathsOf(item: Record<string, unknown>): Array<Record<string, unknown>> 
         </template>
       </tbody>
     </table>
+    </div>
 
     <div v-if="neighbors.length" class="kg-chips">
       <span v-for="neighbor in neighbors" :key="textOf(neighbor.user_id)" class="kg-tag">
@@ -184,8 +186,12 @@ function pathsOf(item: Record<string, unknown>): Array<Record<string, unknown>> 
   font-size: var(--fs-xs, 11px);
   font-weight: 500;
 }
+.kg-table-wrap {
+  overflow-x: auto;
+}
 .kg-table {
   width: 100%;
+  min-width: 520px;
   border-collapse: collapse;
   font-size: var(--fs-sm, 12px);
 }

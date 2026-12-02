@@ -11,9 +11,17 @@ const props = defineProps<{
   version?: string | null
   loading?: boolean
   error?: string | null
+  /** 构图轮询的任务视图（queued/running 时用来显示进度）。 */
+  task?: {
+    status?: string
+    stage?: string
+    progress_percent?: number
+  } | null
+  /** 构图失败/超时的文案；无状态时显示。 */
+  buildError?: string | null
 }>()
 
-const emit = defineEmits<{ retry: [] }>()
+const emit = defineEmits<{ retry: []; build: [] }>()
 
 const counts = computed<Record<string, unknown>>(
   () => asRecord(props.status?.counts) ?? {},
@@ -54,6 +62,40 @@ const failedChecks = computed(() => {
   return set
 })
 
+const failedRows = computed(() => {
+  const rows: Array<{ name: string; detail: string }> = []
+  for (const item of asArray(props.status?.validation?.failed_checks)) {
+    if (typeof item === 'string') {
+      rows.push({ name: item, detail: '' })
+    } else if (isRecord(item)) {
+      rows.push({
+        name: textOf(item.name, '未知校验'),
+        detail: textOf(item.detail, ''),
+      })
+    }
+  }
+  return rows
+})
+
+const validationFailed = computed(
+  () =>
+    props.status?.validation?.status === 'failed' ||
+    failedChecks.value.size > 0,
+)
+
+const buildActive = computed(
+  () => props.task?.status === 'queued' || props.task?.status === 'running',
+)
+
+const buildFailed = computed(
+  () => props.task?.status === 'failed' || props.task?.status === 'aborted',
+)
+
+const buildProgress = computed(() => {
+  const value = Number(props.task?.progress_percent ?? 0)
+  return `${Math.max(0, Math.min(100, Number.isFinite(value) ? value : 0))}%`
+})
+
 function checkFailed(check: Record<string, unknown>): boolean {
   return check.status === 'failed' || failedChecks.value.has(String(check.name))
 }
@@ -69,7 +111,9 @@ const projections = computed(() =>
 const headerLabel = computed(() => {
   if (props.loading) return '读取中…'
   if (props.error) return '读取失败'
-  if (!props.status) return '暂无图谱'
+  if (buildActive.value) return '构建中'
+  if (!props.status) return buildFailed.value ? '构建失败' : '暂无图谱'
+  if (validationFailed.value) return '校验未通过'
   return props.status.ready ? '已就绪' : '未就绪'
 })
 </script>
@@ -106,11 +150,43 @@ const headerLabel = computed(() => {
     <n-spin :show="Boolean(loading)">
       <p v-if="error" class="kg-status__error" data-testid="kg-status-error">{{ error }}</p>
 
-      <p v-else-if="!status" class="kg-status__empty" data-testid="kg-status-empty">
-        还没有可用的图谱。去左栏「图谱」段构建一张。
-      </p>
+      <div v-else-if="!status" class="kg-status__empty" data-testid="kg-status-empty">
+        <template v-if="buildActive">
+          <div class="kg-building" data-testid="kg-status-building">
+            <div class="kg-building__head">
+              <span>构图进行中</span>
+              <b>{{ textOf(task?.stage, '排队') }} · {{ buildProgress }}</b>
+            </div>
+            <span class="kg-building__track"><i :style="{ width: buildProgress }" /></span>
+          </div>
+        </template>
+        <template v-else>
+          <p>还没有可用的图谱。</p>
+          <p v-if="buildError" class="kg-status__error" data-testid="kg-status-build-error">
+            {{ buildError }}
+          </p>
+          <n-button size="small" type="primary" data-testid="kg-status-build" @click="emit('build')">
+            去左栏构建图谱
+          </n-button>
+        </template>
+      </div>
 
       <template v-else>
+        <div v-if="buildActive" class="kg-building" data-testid="kg-status-building">
+          <div class="kg-building__head">
+            <span>新图谱构建中</span>
+            <b>{{ textOf(task?.stage, '排队') }} · {{ buildProgress }}</b>
+          </div>
+          <span class="kg-building__track"><i :style="{ width: buildProgress }" /></span>
+        </div>
+
+        <div v-if="validationFailed" class="kg-validation" data-testid="kg-validation-failed">
+          <b>图谱校验未通过</b>
+          <span v-for="row in failedRows" :key="row.name">
+            {{ row.name }}<template v-if="row.detail">：{{ row.detail }}</template>
+          </span>
+        </div>
+
         <div class="kg-stats">
           <div class="kg-stat">
             <div class="kg-stat__value">{{ intText(counts.users) }}</div>
@@ -231,9 +307,58 @@ const headerLabel = computed(() => {
   font-size: var(--fs-md, 13px);
 }
 .kg-status__empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
   margin: 0;
   color: var(--n-text-color-3, #999);
   font-size: var(--fs-md, 13px);
+}
+.kg-status__empty p {
+  margin: 0;
+}
+.kg-building {
+  width: 100%;
+  padding: 9px 11px;
+  margin-bottom: 10px;
+  border: 1px solid #dbe6ff;
+  border-radius: 9px;
+  background: #f7faff;
+}
+.kg-building__head {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 6px;
+  color: var(--n-text-color-2, #4b5563);
+  font-size: var(--fs-sm, 12px);
+}
+.kg-building__track {
+  display: block;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #e7edf9;
+}
+.kg-building__track > i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(94deg, #3d7ef2, #8b5cf0);
+  transition: width 0.3s ease;
+}
+.kg-validation {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 9px 11px;
+  margin-bottom: 10px;
+  border: 1px solid #f3c2be;
+  border-radius: 9px;
+  background: #fdebea;
+  color: #a52a1f;
+  font-size: var(--fs-sm, 12px);
 }
 .kg-stats {
   display: grid;

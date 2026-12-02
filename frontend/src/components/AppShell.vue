@@ -21,6 +21,7 @@ import { provideTreeWindowOpen } from '@/composables/useTreeWindowOpen'
 import { useConnectionStore } from '@/stores/connection'
 import { useConversationsStore } from '@/stores/conversations'
 import { useTasksStore } from '@/stores/tasks'
+import { useUiStore } from '@/stores/ui'
 import {
   SHELL_STORAGE_KEYS,
   LEFT_RAIL_WIDTH,
@@ -42,6 +43,7 @@ const PANELS: PanelKey[] = ['list', 'tree', 'resources', 'progress']
 const conversations = useConversationsStore()
 const tasks = useTasksStore()
 const connection = useConnectionStore()
+const ui = useUiStore()
 
 function readStorage(key: string): string | null {
   try {
@@ -103,7 +105,13 @@ const activeTab = ref<ResultTabKey>(readTab())
 const collapsed = ref(readCollapsed())
 const leftWidth = ref(readLeftWidth())
 const drawerOpen = ref(false)
-const settingsOpen = ref(false)
+/** 设置弹窗由 UI store 持有，KG 页等子组件也能触发。 */
+const settingsOpen = computed({
+  get: () => ui.settingsOpen,
+  set: (value: boolean) => {
+    ui.settingsOpen = value
+  },
+})
 const treeOpen = ref(false)
 /** 已打开的可关闭标签集合（控制可见性，关闭不删数据）。 */
 const openTabs = ref<Set<ResultTabKey>>(new Set(readOpenTabs()))
@@ -133,6 +141,16 @@ provideTreeWindowOpen(() => {
 
 watch(activePanel, (v) => writeStorage(SHELL_STORAGE_KEYS.panel, v))
 watch(activeTab, (v) => writeStorage(SHELL_STORAGE_KEYS.tab, v))
+
+// KG 页的「去左栏构建」等动作：切到资源面板，并保证窄屏/收起时可见。
+watch(
+  () => ui.resourcesRequest,
+  () => {
+    activePanel.value = 'resources'
+    if (isNarrow.value) drawerOpen.value = true
+    else if (collapsed.value) collapsed.value = false
+  },
+)
 watch(leftWidth, (v) => writeStorage(SHELL_STORAGE_KEYS.leftWidth, String(v)))
 watch(collapsed, (v) =>
   writeStorage(SHELL_STORAGE_KEYS.collapsed, v ? '1' : '0'),
@@ -160,7 +178,7 @@ function closeTab(key: ResultTabKey): void {
 }
 
 function openSettings(): void {
-  settingsOpen.value = true
+  ui.openSettings()
 }
 
 /** 点击右栏里的结果入口：开标签；窄屏时自动关浮层。 */

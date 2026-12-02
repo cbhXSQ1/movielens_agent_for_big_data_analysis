@@ -4,11 +4,12 @@
 // 产出文件（下载/预览）｜模型（迭代二 §3.7 列表/详情/下载）｜图谱（迭代三 §7.1 版本/构图/产物）。
 // 数据源一律经 useResourcesStore / useModelsStore / useKgStore（直通接口，不经 LLM）。
 // 连接就绪后自动拉取「原始/清洗后/方案/模型/图谱」五段列表；产出文件在选中任务时才拉取。
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useConnectionStore } from '@/stores/connection'
 import { useKgStore } from '@/stores/kg'
 import { useModelsStore } from '@/stores/models'
 import { useResourcesStore } from '@/stores/resources'
+import { useUiStore, type ResourcesSegment } from '@/stores/ui'
 import RawDataSection from '@/components/resources/RawDataSection.vue'
 import PublishedDataSection from '@/components/resources/PublishedDataSection.vue'
 import SchemeSection from '@/components/resources/SchemeSection.vue'
@@ -16,9 +17,7 @@ import TaskFilesSection from '@/components/resources/TaskFilesSection.vue'
 import ModelsSection from '@/components/resources/ModelsSection.vue'
 import KgSection from '@/components/resources/KgSection.vue'
 
-type SegmentKey = 'raw' | 'published' | 'schemes' | 'files' | 'models' | 'kg'
-
-const SEGMENTS: Array<{ key: SegmentKey; label: string }> = [
+const SEGMENTS: Array<{ key: ResourcesSegment; label: string }> = [
   { key: 'raw', label: '原始数据' },
   { key: 'published', label: '清洗后数据' },
   { key: 'schemes', label: '方案文件' },
@@ -31,7 +30,13 @@ const connection = useConnectionStore()
 const resources = useResourcesStore()
 const models = useModelsStore()
 const kg = useKgStore()
-const active = ref<SegmentKey>('raw')
+const ui = useUiStore()
+const active = computed({
+  get: () => ui.resourcesSegment,
+  set: (value: ResourcesSegment) => {
+    ui.resourcesSegment = value
+  },
+})
 const loadedOnce = ref(false)
 
 async function refreshAll(): Promise<void> {

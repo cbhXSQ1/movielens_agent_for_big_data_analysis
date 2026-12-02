@@ -17,9 +17,11 @@ const props = defineProps<{
   loading?: boolean
   progress?: KgBuildState | null
   error?: string | null
+  /** 轮询超时/连续失败时可重新查询进度。 */
+  retryable?: boolean
 }>()
 
-const emit = defineEmits<{ submit: [form: KgBuildRequest] }>()
+const emit = defineEmits<{ submit: [form: KgBuildRequest]; retry: [] }>()
 
 const dataVersion = ref('ml1m-clean-v1')
 const clusterModelId = ref('')
@@ -109,7 +111,18 @@ function submit(): void {
       <span>{{ textOf(progress.stage, progress.status) }}</span>
     </div>
 
-    <p v-if="error" class="kg-error" data-testid="kg-build-error">{{ error }}</p>
+    <div v-if="error" class="kg-error-row">
+      <p class="kg-error" data-testid="kg-build-error">{{ error }}</p>
+      <button
+        v-if="retryable"
+        type="button"
+        class="kg-retry"
+        data-testid="kg-build-retry"
+        @click="emit('retry')"
+      >
+        重新查询进度
+      </button>
+    </div>
 
     <button
       type="submit"
@@ -204,10 +217,27 @@ function submit(): void {
   font-size: var(--fs-xs, 10px);
   line-height: 1.5;
 }
+.kg-error-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
 .kg-error {
+  flex: 1 1 auto;
   margin: 0;
   color: var(--n-error-color, #d03050);
   font-size: var(--fs-xs, 11px);
+}
+.kg-retry {
+  flex: 0 0 auto;
+  padding: 3px 7px;
+  border: 1px solid #f0c9c5;
+  border-radius: 7px;
+  background: #fff;
+  color: #c0392b;
+  font-size: var(--fs-xs, 10px);
+  cursor: pointer;
 }
 .mono {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;

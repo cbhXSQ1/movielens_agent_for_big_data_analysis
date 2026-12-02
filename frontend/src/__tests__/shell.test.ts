@@ -5,6 +5,7 @@ import { nextTick } from 'vue'
 import AppShell from '@/components/AppShell.vue'
 import { SHELL_STORAGE_KEYS } from '@/components/shellConfig'
 import { NARROW_BREAKPOINT } from '@/composables/useNarrowScreen'
+import { useUiStore } from '@/stores/ui'
 
 function makePinia(): Pinia {
   const pinia = createPinia()
@@ -57,6 +58,17 @@ describe('FC.2/FC.3 · 左栏图标切换与收起/展开', () => {
     await nextTick()
     expect(findByTestId(wrapper, 'left-panel').exists()).toBe(true)
     expect(localStorage.getItem(SHELL_STORAGE_KEYS.collapsed)).toBe('0')
+  })
+
+  it('KG 页请求“去左栏构建”时切到资源面板并展开', async () => {
+    const wrapper = mountShell()
+    expect(findByTestId(wrapper, 'panel-list').exists()).toBe(true)
+
+    useUiStore().openResources('kg')
+    await nextTick()
+
+    expect(findByTestId(wrapper, 'panel-resources').exists()).toBe(true)
+    expect(findByTestId(wrapper, 'resources-tab-kg').attributes('aria-selected')).toBe('true')
   })
 
   it('收起态下点图标会自动展开面板', async () => {

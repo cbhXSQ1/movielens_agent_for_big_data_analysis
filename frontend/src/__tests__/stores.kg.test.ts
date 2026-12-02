@@ -12,6 +12,7 @@ const api = vi.hoisted(() => ({
 
 vi.mock('@/api/kg', () => api)
 
+import { ApiError } from '@/api/http'
 import {
   KG_POLL_INTERVAL_MS,
   KG_POLL_MAX_ATTEMPTS,
@@ -415,6 +416,47 @@ describe('FE-KG-2 · 图谱 store', () => {
     await slow
 
     expect(store.status?.kg_version).toBe('kg-2')
+  })
+
+  it('GRAPH_NOT_READY 归为空态而不是错误', async () => {
+    api.getKgStatus.mockRejectedValue(
+      new ApiError('GRAPH_NOT_READY', '当前没有可用的知识图谱'),
+    )
+    const store = useKgStore()
+
+    await store.loadStatus('kg-1')
+
+    expect(store.statusMissing).toBe(true)
+    expect(store.status).toBeNull()
+    expect(store.errors.status).toBeNull()
+  })
+
+  it('retryPolling 允许从 failed 状态重新查询进度', async () => {
+    api.buildKnowledgeGraph.mockResolvedValue({
+      ok: true, kg_version: 'kg-9', status: 'queued',
+    })
+    api.getKgStatus.mockResolvedValue({
+      ok: true,
+      kg_status: { kg_version: 'kg-9', ready: false },
+      status: 'running',
+      progress_percent: 10,
+    })
+    const store = useKgStore()
+
+    await store.build({})
+    store.dispose()
+    expect(store.buildState).not.toBeNull()
+    store.buildState!.status = 'failed'
+    store.buildState!.error = '超时'
+    store.errors.build = '超时'
+
+    store.retryPolling()
+
+    expect(store.buildState?.status).toBe('running')
+    expect(store.errors.build).toBeNull()
+    expect(vi.getTimerCount()).toBe(1)
+    await vi.advanceTimersByTimeAsync(KG_POLL_INTERVAL_MS)
+    expect(api.getKgStatus).toHaveBeenCalled()
   })
 
   it('构图被占用时把 occupier 拼进错误文案', async () => {

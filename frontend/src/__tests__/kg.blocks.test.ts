@@ -242,6 +242,14 @@ describe('排序卡 · 社区卡 · 对照卡', () => {
     expect(card.text()).not.toContain('ARI')
   })
 
+  it('内嵌版本列表可点击并发出切换事件', async () => {
+    const wrapper = mountBlocks({
+      kg_versions: [{ kg_version: 'kg-1', ready: true, status: 'succeeded' }],
+    })
+    await wrapper.find('[data-testid="kg-inline-version-kg-1"]').trigger('click')
+    expect(wrapper.emitted('select-version')?.[0]).toEqual(['kg-1'])
+  })
+
   it('kg_status / kg_versions / kg_evidence 板块可渲染', () => {
     const wrapper = mountBlocks({
       kg_status: {

@@ -15,6 +15,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   evidence: [target: KgEvidenceTarget]
   focus: [target: KgEvidenceTarget]
+  'select-version': [kgVersion: string]
 }>()
 
 const recommendation = computed(() => {
@@ -42,7 +43,10 @@ const inlineStatus = computed(() => {
 
 const inlineVersions = computed(() => {
   const raw = props.blocks?.kg_versions
-  const list = Array.isArray(raw) ? raw : asArray(asRecord(raw)?.versions)
+  const record = asRecord(raw)
+  // 兼容两种形状：`{versions}` 与远端原信封 `{kg_versions:{versions}}`。
+  const nested = asRecord(record?.kg_versions) ?? record
+  const list = Array.isArray(raw) ? raw : asArray(nested?.versions)
   return list.filter(isRecord)
 })
 
@@ -106,10 +110,17 @@ defineExpose({ hasAny })
 
     <section v-if="inlineVersions.length" class="card kg-inline" data-testid="kg-inline-versions">
       <h3>图谱版本</h3>
-      <p v-for="item in inlineVersions" :key="textOf(item.kg_version)" class="kg-inline__row">
+      <button
+        v-for="item in inlineVersions"
+        :key="textOf(item.kg_version)"
+        type="button"
+        class="kg-inline__row kg-inline__row--button"
+        :data-testid="`kg-inline-version-${textOf(item.kg_version)}`"
+        @click="emit('select-version', textOf(item.kg_version))"
+      >
         <span class="mono">{{ textOf(item.kg_version) }}</span>
         <span>{{ item.ready ? '已就绪' : textOf(item.status, '未就绪') }}</span>
-      </p>
+      </button>
     </section>
 
     <section v-if="inlineEvidence" class="card kg-inline" data-testid="kg-inline-evidence">
@@ -146,6 +157,19 @@ defineExpose({ hasAny })
   gap: 10px;
   margin: 2px 0;
   font-size: var(--fs-sm, 12px);
+}
+.kg-inline__row--button {
+  width: 100%;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.kg-inline__row--button:hover {
+  background: var(--n-action-color, rgba(0, 0, 0, 0.04));
 }
 .mono {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;

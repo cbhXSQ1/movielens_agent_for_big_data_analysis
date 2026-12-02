@@ -4,6 +4,7 @@
 
 import { defineStore } from 'pinia'
 import { onScopeDispose, ref } from 'vue'
+import { isApiError } from '@/api/http'
 import {
   buildKnowledgeGraph,
   getKgEvidence,
@@ -138,6 +139,8 @@ export const useKgStore = defineStore('kg', () => {
   const selected = ref<string | null>(readStoredSelected())
   const status = ref<KgStatus | null>(null)
   const statusTask = ref<KgTaskView | null>(null)
+  /** 远端明确回 GRAPH_NOT_READY：这是空态，不是错误。 */
+  const statusMissing = ref(false)
   const artifacts = ref<KgArtifact[]>([])
   const buildState = ref<KgBuildState | null>(null)
 
@@ -239,9 +242,20 @@ export const useKgStore = defineStore('kg', () => {
         estimated_seconds: res.estimated_seconds,
       }
       artifacts.value = res.artifacts ?? []
+      statusMissing.value = false
       errors.value.status = null
     } catch (err) {
       if (token !== statusToken) return
+      if (isApiError(err) && err.code === 'GRAPH_NOT_READY') {
+        // 首次使用/尚未构图：按空态处理，页面给“去左栏构建”入口。
+        status.value = null
+        statusTask.value = null
+        artifacts.value = []
+        statusMissing.value = true
+        errors.value.status = null
+        return
+      }
+      statusMissing.value = false
       errors.value.status = messageOf(err, '图谱状态拉取失败')
     } finally {
       if (token === statusToken) loading.value.status = false
@@ -255,6 +269,7 @@ export const useKgStore = defineStore('kg', () => {
     status.value = null
     statusTask.value = null
     artifacts.value = []
+    statusMissing.value = false
     await loadStatus(kgVersion)
   }
 
@@ -482,6 +497,17 @@ export const useKgStore = defineStore('kg', () => {
     startPolling(state.kgVersion)
   }
 
+  /** 轮询超时/连续失败后的显式重试：允许从 failed 状态重新挂表。 */
+  function retryPolling(): void {
+    const state = buildState.value
+    if (!state?.kgVersion) return
+    errors.value.build = null
+    state.error = null
+    state.status = 'running'
+    stopPolling()
+    startPolling(state.kgVersion)
+  }
+
   /** 页面卸载/切换时清理轮询（仅在真正需要放弃任务时调用）。 */
   function dispose(): void {
     stopPolling()
@@ -498,6 +524,7 @@ export const useKgStore = defineStore('kg', () => {
     selected.value = null
     status.value = null
     statusTask.value = null
+    statusMissing.value = false
     artifacts.value = []
     buildState.value = null
     evidence.value = {}
@@ -528,6 +555,7 @@ export const useKgStore = defineStore('kg', () => {
     selected,
     status,
     statusTask,
+    statusMissing,
     artifacts,
     buildState,
     loading,
@@ -541,6 +569,7 @@ export const useKgStore = defineStore('kg', () => {
     loadEvidence,
     loadSubgraph,
     resumePolling,
+    retryPolling,
     dispose,
     clear,
   }

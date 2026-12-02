@@ -13,8 +13,10 @@ const api = vi.hoisted(() => ({
 vi.mock('@/api/kg', () => api)
 
 import KgView from '@/views/tabs/KgView.vue'
+import { ApiError } from '@/api/http'
 import { useConnectionStore } from '@/stores/connection'
 import { useTasksStore } from '@/stores/tasks'
+import { useUiStore } from '@/stores/ui'
 import type { ResultPayload, TaskView } from '@/api/types'
 
 const VERSION = 'kg-20261201-120000-a1b2'
@@ -139,11 +141,28 @@ describe('KgView · 状态与空态', () => {
     expect(wrapper.find('[data-testid="kg-result-blocks"]').exists()).toBe(false)
   })
 
-  it('未连接时不发请求并显示离线提示', async () => {
+  it('未连接时不发请求并显示离线提示与设置入口', async () => {
     const wrapper = mountView(false)
     await flushPromises()
     expect(wrapper.find('[data-testid="kg-view-offline"]').exists()).toBe(true)
     expect(api.listKgVersions).not.toHaveBeenCalled()
+
+    await wrapper.find('[data-testid="kg-view-open-settings"]').trigger('click')
+    expect(useUiStore().settingsOpen).toBe(true)
+  })
+
+  it('GRAPH_NOT_READY 显示空态，可跳到左栏图谱段', async () => {
+    api.getKgStatus.mockRejectedValue(
+      new ApiError('GRAPH_NOT_READY', '当前没有可用的知识图谱'),
+    )
+    const wrapper = mountView()
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="kg-status-empty"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="kg-status-error"]').exists()).toBe(false)
+
+    await wrapper.find('[data-testid="kg-status-build"]').trigger('click')
+    expect(useUiStore().resourcesSegment).toBe('kg')
   })
 
   it('状态拉取失败时状态卡显示错误', async () => {
@@ -163,6 +182,18 @@ describe('KgView · 结果与证据', () => {
 
     expect(wrapper.find('[data-testid="kg-recommendation-card"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="kg-subgraph-view"]').exists()).toBe(true)
+  })
+
+  it('同步 KG 结果没有 agent_task_id 时仍渲染（走 latestResult）', async () => {
+    const wrapper = mountView()
+    await flushPromises()
+    useTasksStore().applyResultPayload({
+      ...PAYLOAD,
+      task: { ...TASK, agent_task_id: '' },
+    })
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="kg-recommendation-card"]').exists()).toBe(true)
   })
 
   it('点推荐行打开证据抽屉并加载实体证据', async () => {

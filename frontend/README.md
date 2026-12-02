@@ -58,7 +58,7 @@ npm run preview    # 本地预览 dist/ 产物
 npm run test       # vitest run
 ```
 
-当前规模：54 个测试文件、471 条用例（2026-12-01 实测全绿）。
+当前规模：55 个测试文件、486 条用例（2026-12-02 实测全绿）。
 
 ## 接口基址配置
 
@@ -93,8 +93,8 @@ frontend/
     App.vue             # 根组件（n-config-provider + AppShell）
     env.d.ts            # 环境类型声明
     api/                # 数据层：config / http / endpoints / sse / resources / models / kg / llmProviders / types
-    stores/             # 12 个 Pinia store：conversations / chat / tasks / artifacts / tree /
-                        #   centerTabs / resources / models / kg / settings / tools / connection
+    stores/             # 13 个 Pinia store：conversations / chat / tasks / artifacts / tree /
+                        #   centerTabs / resources / models / kg / ui / settings / tools / connection
     views/
       tabs/             # 中栏标签视图：对话 / 五维评分 / 评估报告 / metrics / 方案依据 /
                         #   迭代二模型 / 知识图谱 / 产物 / 模型详情 / 方案内容 / 文件预览

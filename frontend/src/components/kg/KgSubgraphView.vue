@@ -24,6 +24,25 @@ const depth = ref(2)
 const nodeLimit = ref(65)
 const minRating = ref(1)
 const hoverId = ref<string | null>(null)
+
+const TYPE_OPTIONS = [
+  { key: 'user', label: '用户' },
+  { key: 'movie', label: '电影' },
+  { key: 'genre', label: '类型' },
+]
+const selectedTypes = ref<string[]>(TYPE_OPTIONS.map((item) => item.key))
+
+const nodeTypeParam = computed(() =>
+  selectedTypes.value.length > 0 && selectedTypes.value.length < 3
+    ? selectedTypes.value.join(',')
+    : undefined,
+)
+
+function ensureTypeSelected(): void {
+  if (selectedTypes.value.length === 0) {
+    selectedTypes.value = TYPE_OPTIONS.map((item) => item.key)
+  }
+}
 const override = ref<{
   nodes: unknown[]
   edges: unknown[]
@@ -77,6 +96,7 @@ const layout = computed(() => {
     depth: depth.value,
     limit: nodeLimit.value,
     minRating: minRating.value,
+    nodeTypes: selectedTypes.value,
   }
   if (mode.value === 'radial' && focus.value) {
     return radialLayout(source.value.nodes, source.value.edges, {
@@ -139,6 +159,13 @@ function edgeWidth(edge: KgRawEdge): number {
   return neighbors.value.has(edge.s) && neighbors.value.has(edge.t) ? 2.2 : 1
 }
 
+const dense = computed(() => layout.value.nodes.length > 30)
+
+/** 节点多时只保留用户/类型标签与中心标签，避免中列文字重叠。 */
+function showLabel(node: KgLayoutNode): boolean {
+  return !dense.value || node.center || node.type !== 'movie'
+}
+
 function labelText(node: KgLayoutNode): string {
   const max = node.ring === 2 ? 18 : 26
   return node.label.length > max ? `${node.label.slice(0, max)}…` : node.label
@@ -159,6 +186,7 @@ async function focusOn(target: KgEvidenceTarget): Promise<void> {
     const res = await kg.loadSubgraph({
       centerType: target.entityType,
       centerId: target.entityId,
+      nodeTypes: nodeTypeParam.value,
       depth: depth.value,
       nodeLimit: nodeLimit.value,
       minRating: minRating.value,
@@ -240,6 +268,7 @@ async function recalc(): Promise<void> {
     const res = await kg.loadSubgraph({
       centerType: focus.value?.entityType,
       centerId: focus.value?.entityId,
+      nodeTypes: nodeTypeParam.value,
       depth: depth.value,
       nodeLimit: nodeLimit.value,
       minRating: minRating.value,
@@ -268,7 +297,9 @@ const columnHeaders = computed(() => {
     { key: 'user', label: '用户', x: 128, count: counts.user },
     { key: 'movie', label: '电影', x: 400, count: counts.movie },
     { key: 'genre', label: '类型', x: 664, count: counts.genre },
-  ].filter((column) => column.key !== 'genre' || depth.value >= 2)
+  ]
+    .filter((column) => column.key !== 'genre' || depth.value >= 2)
+    .filter((column) => selectedTypes.value.includes(column.key))
 })
 
 const hasData = computed(() => layout.value.nodes.length > 0)
@@ -296,6 +327,21 @@ defineExpose({ focusOn, exitFocus })
     </div>
 
     <div class="kg-toolbar">
+      <div class="kg-field">
+        <span>节点类型</span>
+        <div class="kg-type-list">
+          <label v-for="type in TYPE_OPTIONS" :key="type.key">
+            <input
+              v-model="selectedTypes"
+              type="checkbox"
+              :value="type.key"
+              :data-testid="`kg-type-${type.key}`"
+              @change="ensureTypeSelected"
+            />
+            {{ type.label }}
+          </label>
+        </div>
+      </div>
       <label class="kg-field">
         <span>深度</span>
         <select v-model.number="depth" data-testid="kg-depth">
@@ -306,7 +352,7 @@ defineExpose({ focusOn, exitFocus })
       <label class="kg-field">
         <span>节点上限</span>
         <select v-model.number="nodeLimit" data-testid="kg-node-limit">
-          <option :value="8">8</option>
+          <option :value="10">10</option>
           <option :value="20">20</option>
           <option :value="65">65</option>
           <option :value="120">120</option>
@@ -376,11 +422,16 @@ defineExpose({ focusOn, exitFocus })
             v-for="node in layout.nodes"
             :key="node.id"
             class="kg-node"
+            role="button"
+            tabindex="0"
+            :aria-label="`${node.label} · ${node.type}${node.center ? ' · 中心' : ''}`"
             :style="{ opacity: nodeOpacity(node.id) }"
             @mouseenter="hoverId = node.id"
             @mouseleave="hoverId = null"
             @click="onNodeClick(node)"
             @dblclick.stop="onNodeDblclick(node)"
+            @keydown.enter.prevent="openEvidence(node)"
+            @keydown.space.prevent="openEvidence(node)"
           >
             <circle
               v-if="node.center"
@@ -388,12 +439,14 @@ defineExpose({ focusOn, exitFocus })
               fill="none" :stroke="nodeColor(node)" stroke-dasharray="3 3" opacity="0.55"
             />
             <circle
+              class="kg-node__dot"
               :cx="node.x" :cy="node.y" :r="node.r"
               :fill="nodeColor(node)" stroke="#fff" stroke-width="1.6"
             >
               <title>{{ node.label }} · {{ node.type }}{{ node.center ? '（中心）' : '' }}</title>
             </circle>
             <text
+              v-if="showLabel(node)"
               :x="node.labelSide === 'left' ? node.x - node.r - 9 : node.x + node.r + 9"
               :y="node.labelSide === 'bottom' ? node.y + node.r + 15 : node.y + 3.5"
               :text-anchor="node.labelSide === 'left' ? 'end' : node.labelSide === 'bottom' ? 'middle' : 'start'"
@@ -475,6 +528,19 @@ defineExpose({ focusOn, exitFocus })
   color: var(--n-text-color-1, #1f2733);
   font-size: var(--fs-sm, 12px);
 }
+.kg-type-list {
+  display: flex;
+  gap: 8px;
+  padding: 3px 0;
+  color: var(--n-text-color-2, #4b5563);
+  font-size: var(--fs-sm, 12px);
+}
+.kg-type-list label {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  white-space: nowrap;
+}
 .kg-btn {
   padding: 5px 10px;
   border: 1px solid var(--border);
@@ -505,6 +571,13 @@ defineExpose({ focusOn, exitFocus })
 .kg-node {
   cursor: pointer;
   transition: opacity 0.12s;
+}
+.kg-node:focus {
+  outline: none;
+}
+.kg-node:focus-visible .kg-node__dot {
+  stroke: #1f2733;
+  stroke-width: 2.4;
 }
 .kg-node-label {
   font-size: 9px;
