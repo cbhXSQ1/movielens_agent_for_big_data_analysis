@@ -131,6 +131,29 @@ describe('KgSubgraphView · 三列与交互', () => {
     expect(wrapper.find('[data-testid="kg-subgraph-crumb"]').exists()).toBe(false)
   })
 
+  it('聚焦后返回三列恢复原图，不需要重新请求', async () => {
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    useConnectionStore().markStreamOpen()
+    const wrapper = mount(KgSubgraphView, {
+      props: { data: null, kgVersion: 'kg-1' },
+      global: { plugins: [pinia] },
+    })
+    await flushPromises()
+    expect(wrapper.findAll('.kg-node')).toHaveLength(4)
+
+    await wrapper.findAll('.kg-node')[1].trigger('dblclick')
+    await flushPromises()
+    expect(wrapper.find('[data-testid="kg-subgraph-crumb"]').exists()).toBe(true)
+    const callsAfterFocus = api.getKgSubgraph.mock.calls.length
+
+    await wrapper.find('[data-testid="kg-subgraph-back"]').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.findAll('.kg-node')).toHaveLength(4)
+    expect(api.getKgSubgraph.mock.calls.length).toBe(callsAfterFocus)
+  })
+
   it('空白子图显示空态', () => {
     const wrapper = mountView({ nodes: [], edges: [] })
     expect(wrapper.find('[data-testid="kg-subgraph-empty"]').exists()).toBe(true)

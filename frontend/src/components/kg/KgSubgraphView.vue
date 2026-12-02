@@ -100,6 +100,7 @@ watch(
   [() => props.data, () => props.kgVersion],
   () => {
     override.value = null
+    columnSource = null
     error.value = null
     if (mode.value === 'radial') {
       mode.value = 'columns'
@@ -107,6 +108,9 @@ watch(
     }
   },
 )
+
+/** 从三列进入聚焦前的全局子图；返回时恢复它，避免依赖“重算”重新请求。 */
+let columnSource: SubgraphSource | null = null
 
 const layout = computed(() => {
   const options = {
@@ -191,7 +195,28 @@ function nodeColor(node: KgLayoutNode): string {
   return '#3D7EF2'
 }
 
+function rememberColumns(): void {
+  const current = source.value
+  if (!current.nodes.length) return
+  columnSource = {
+    nodes: [...current.nodes],
+    edges: [...current.edges],
+    stats: current.stats,
+  }
+}
+
+function restoreColumns(): void {
+  override.value = columnSource
+    ? {
+        nodes: [...columnSource.nodes],
+        edges: [...columnSource.edges],
+        stats: columnSource.stats,
+      }
+    : null
+}
+
 async function focusOn(target: KgEvidenceTarget): Promise<void> {
+  if (mode.value === 'columns') rememberColumns()
   mode.value = 'radial'
   focus.value = target
   error.value = null
@@ -217,7 +242,7 @@ async function focusOn(target: KgEvidenceTarget): Promise<void> {
       error.value = kg.errors.subgraph
       mode.value = 'columns'
       focus.value = null
-      override.value = null
+      restoreColumns()
     }
   } finally {
     loading.value = false
@@ -228,8 +253,8 @@ function exitFocus(): void {
   if (mode.value !== 'radial') return
   mode.value = 'columns'
   focus.value = null
-  override.value = null
   error.value = null
+  restoreColumns()
 }
 
 function focusOrExit(node: KgLayoutNode): void {
