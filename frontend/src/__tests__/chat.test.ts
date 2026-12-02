@@ -8,7 +8,9 @@ import ChatView from '@/views/tabs/ChatView.vue'
 import MessageList from '@/components/chat/MessageList.vue'
 import OfflineToolForm from '@/components/chat/OfflineToolForm.vue'
 import { RESULT_TAB_NAV } from '@/composables/useResultTabNav'
+import { fileTabKey } from '@/components/centerTabs'
 import { useArtifactsStore } from '@/stores/artifacts'
+import { useCenterTabsStore } from '@/stores/centerTabs'
 import { useChatStore } from '@/stores/chat'
 import { useConversationsStore } from '@/stores/conversations'
 import { useToolsStore } from '@/stores/tools'
@@ -424,7 +426,8 @@ describe('FD.4 产物超链接', () => {
     expect(link.text()).toBe('评估报告')
 
     await link.trigger('click')
-    expect(nav).toHaveBeenCalledWith(art.id)
+    expect(nav).toHaveBeenCalledWith(fileTabKey('t1', 'report.md'))
+    expect(useCenterTabsStore().isOpen(fileTabKey('t1', 'report.md'))).toBe(true)
   })
 
   it('产物先于助手消息到达时挂到随后出现的助手消息下（不丢）', () => {

@@ -13,7 +13,7 @@ import {
 import { useArtifactsStore } from '@/stores/artifacts'
 import { useConversationsStore } from '@/stores/conversations'
 import { useCenterTabsStore } from '@/stores/centerTabs'
-import { fileTab, schemeTab, schemeFileName } from '@/components/centerTabViews'
+import { openArtifactTab } from '@/components/centerTabViews'
 
 const props = defineProps<{
   task: TaskView | null
@@ -98,14 +98,7 @@ function openResult(key: ResultTabKey): void {
 }
 
 function openArtifact(artifact: ArtifactRef): void {
-  if (artifact.source === 'scheme' && artifact.scheme_name) {
-    const name = schemeFileName(artifact.scheme_name)
-    centerTabs.open(schemeTab(name, artifact.title || name))
-    return
-  }
-  if (artifact.task_id && artifact.path) {
-    centerTabs.open(fileTab(artifact.task_id, artifact.path, artifact.title || artifact.path))
-  }
+  centerTabs.open(openArtifactTab(artifact))
 }
 
 function onCollapse(): void {

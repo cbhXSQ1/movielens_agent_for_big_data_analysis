@@ -448,6 +448,10 @@ export type ArtifactSource = 'task_file' | 'scheme' | string
 /** 产物种类：按扩展名粗分；`scheme` 为方案文件。 */
 export type ArtifactKind =
   | 'json'
+  | 'jsonl'
+  | 'csv'
+  | 'tsv'
+  | 'sha256'
   | 'md'
   | 'dat'
   | 'text'
@@ -483,6 +487,9 @@ export interface ArtifactRef {
   path: string | null
   /** 方案文件名；task_file 为 null。 */
   scheme_name: string | null
+  /** 迭代三：图谱产物所属版本 / 分析结果编号（Agent 产物引用透传）。 */
+  kg_version?: string | null
+  result_id?: string | null
 }
 
 export interface ArtifactListResponse extends BaseEnvelope {

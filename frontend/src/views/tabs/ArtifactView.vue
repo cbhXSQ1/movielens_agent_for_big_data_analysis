@@ -12,8 +12,14 @@ import { NButton, NEmpty, NSpin, NTag } from 'naive-ui'
 import MarkdownView from '@/components/results/MarkdownView.vue'
 import SchemeView from '@/components/basis/SchemeView.vue'
 import { categoryTagType, isLogArtifact } from '@/components/results/artifactCategory'
-import { schemeFileName } from '@/components/centerTabViews'
+import { schemeFileName } from '@/components/centerTabs'
 import { useResourcesStore } from '@/stores/resources'
+import {
+  kgDownloadUrl,
+  kgResultDownloadUrl,
+  previewKgFile,
+  previewKgResultFile,
+} from '@/api/kg'
 import type { ArtifactRef } from '@/api/types'
 
 const props = defineProps<{
@@ -34,9 +40,12 @@ const schemeLoaded = ref(false)
 
 const isScheme = computed(() => props.artifact?.source === 'scheme')
 const isTaskFile = computed(() => props.artifact?.source === 'task_file')
+const isKgFile = computed(() => props.artifact?.source === 'kg_file')
+const isKgResult = computed(() => props.artifact?.source === 'kg_result_file')
+const isKg = computed(() => isKgFile.value || isKgResult.value)
 const kind = computed(() => String(props.artifact?.kind ?? ''))
 const isTextKind = computed(() =>
-  ['json', 'md', 'text'].includes(kind.value),
+  ['json', 'jsonl', 'csv', 'tsv', 'md', 'text', 'sha256'].includes(kind.value),
 )
 
 /** 类别徽标配色（未知类别回落 default）。 */
@@ -47,9 +56,16 @@ const isLog = computed(() => (props.artifact ? isLogArtifact(props.artifact) : f
 
 const downloadUrl = computed(() => {
   const a = props.artifact
+  if (!a || !a.path) return null
+  if (isKgFile.value) {
+    return a.kg_version ? kgDownloadUrl(a.kg_version, a.path) : null
+  }
+  if (isKgResult.value) {
+    return a.result_id ? kgResultDownloadUrl(a.result_id, a.path) : null
+  }
   // `a.task_id` 为 Hadoop 任务编号（非 Agent 任务号）；下载经 Agent 中转（/api/files/download）。
-  if (!a || a.source !== 'task_file' || !a.task_id || !a.path) return null
-  return resources.downloadUrl(a.task_id, a.path)
+  if (a.source === 'task_file' && a.task_id) return resources.downloadUrl(a.task_id, a.path)
+  return null
 })
 
 const prettyJson = computed(() => {
@@ -85,6 +101,29 @@ async function load(a: ArtifactRef): Promise<void> {
       error.value = null
     } catch (err) {
       error.value = err instanceof Error ? err.message : '方案内容拉取失败'
+    } finally {
+      loading.value = false
+    }
+    return
+  }
+
+  if (isKg.value) {
+    if (!a.path || !isTextKind.value) return
+    if (!downloadUrl.value) {
+      error.value = isKgResult.value
+        ? '该结果产物缺少结果编号，无法预览'
+        : '该图谱产物缺少图谱版本，无法预览'
+      return
+    }
+    loading.value = true
+    try {
+      text.value = isKgResult.value
+        ? await previewKgResultFile(String(a.result_id), a.path)
+        : await previewKgFile(String(a.kg_version), a.path)
+      previewable.value = true
+      error.value = null
+    } catch (err) {
+      error.value = err instanceof Error ? err.message : '图谱产物预览失败'
     } finally {
       loading.value = false
     }
@@ -182,14 +221,14 @@ watch(
 
         <!-- task_file + md -->
         <MarkdownView
-          v-else-if="isTaskFile && kind === 'md' && previewable"
+          v-else-if="(isTaskFile || isKg) && kind === 'md' && previewable"
           :content="text"
           data-testid="artifact-markdown"
         />
 
         <!-- task_file + json：美化 JSON（可折叠） -->
         <details
-          v-else-if="isTaskFile && kind === 'json' && previewable"
+          v-else-if="(isTaskFile || isKg) && kind === 'json' && previewable"
           class="artifact-view__json"
           open
           data-testid="artifact-json"
@@ -200,14 +239,14 @@ watch(
 
         <!-- task_file + text -->
         <pre
-          v-else-if="isTaskFile && kind === 'text' && previewable"
+          v-else-if="(isTaskFile || isKg) && isTextKind && kind !== 'json' && kind !== 'md' && previewable"
           class="artifact-view__code"
           data-testid="artifact-text"
         >{{ text }}</pre>
 
         <!-- task_file + dat/other：二进制 / 大文件，仅提示 + 下载 -->
         <div
-          v-else-if="isTaskFile && !isTextKind"
+          v-else-if="(isTaskFile || isKg) && !isTextKind"
           class="artifact-view__binary"
           data-testid="artifact-binary"
         >

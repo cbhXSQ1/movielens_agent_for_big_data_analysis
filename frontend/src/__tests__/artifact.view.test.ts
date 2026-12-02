@@ -5,6 +5,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount, flushPromises, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import ArtifactView from '@/views/tabs/ArtifactView.vue'
+import { openArtifactTab } from '@/components/centerTabViews'
 import type { ArtifactRef } from '@/api/types'
 
 const api = vi.hoisted(() => ({
@@ -254,6 +255,27 @@ describe('FE.4 · 产物类别徽标与日志折叠', () => {
     expect(
       wrapper.find('[data-testid="artifact-log-collapsed"]').exists(),
     ).toBe(true)
+  })
+})
+
+describe('迭代三 · 图谱产物标签', () => {
+  it('kg_result_file 没有 task_id 也能打开通用产物标签', () => {
+    const a = artifact({
+      id: 'kg:rec-1:ranking.csv',
+      title: '排序结果',
+      kind: 'csv',
+      source: 'kg_result_file',
+      task_id: null,
+      path: 'ranking.csv',
+      result_id: 'rec-1',
+      kg_version: 'kg-1',
+    })
+
+    const tab = openArtifactTab(a)
+
+    expect(tab.kind).toBe('artifact')
+    expect(tab.key).toContain('resource:artifact:')
+    expect(tab.payload.artifact).toBe(a)
   })
 })
 

@@ -7,6 +7,7 @@ import {
   buildUrl,
   getJson,
   postJson,
+  requestText,
   type HttpOptions,
   type QueryParams,
 } from './http'
@@ -377,4 +378,22 @@ export function kgDownloadUrl(kgVersion: string, path: string): string {
 /** 分析结果文件下载直链（Agent 中转）。 */
 export function kgResultDownloadUrl(resultId: string, path: string): string {
   return buildUrl('/api/kg/results/download', { result_id: resultId, path })
+}
+
+/** 预览图谱目录中的文本产物（jsonl/csv/md 等）。 */
+export function previewKgFile(
+  kgVersion: string,
+  path: string,
+): Promise<string> {
+  return requestText('/api/kg/download', { query: { kg_version: kgVersion, path } })
+}
+
+/** 预览分析结果目录中的文本产物。 */
+export function previewKgResultFile(
+  resultId: string,
+  path: string,
+): Promise<string> {
+  return requestText('/api/kg/results/download', {
+    query: { result_id: resultId, path },
+  })
 }

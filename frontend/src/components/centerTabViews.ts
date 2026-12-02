@@ -7,7 +7,10 @@ import type { Component } from 'vue'
 import ModelDetailView from '@/views/tabs/ModelDetailView.vue'
 import SchemeContentView from '@/views/tabs/SchemeContentView.vue'
 import FilePreviewView from '@/views/tabs/FilePreviewView.vue'
+import ArtifactView from '@/views/tabs/ArtifactView.vue'
+import type { ArtifactRef } from '@/api/types'
 import {
+  artifactTabKey,
   fileTabKey,
   modelTabKey,
   schemeTabKey,
@@ -20,6 +23,7 @@ export const RESOURCE_TAB_VIEWS: Record<ResourceTabKind, Component> = {
   model: ModelDetailView,
   scheme: SchemeContentView,
   file: FilePreviewView,
+  artifact: ArtifactView,
 }
 
 /** 按种类取渲染组件；未知种类返回 null（由容器兜底）。 */
@@ -30,15 +34,7 @@ export function resourceViewFor(
   return RESOURCE_TAB_VIEWS[kind as ResourceTabKind] ?? null
 }
 
-/**
- * 取路径的最后一段文件名（同时兼容 `/` 与 `\`）。
- * 远端能力服务的方案接口只接受裸文件名，列表却常返回 `config/x.json`。
- */
-export function schemeFileName(value: string): string {
-  const raw = String(value ?? '')
-  const cut = Math.max(raw.lastIndexOf('/'), raw.lastIndexOf('\\'))
-  return cut >= 0 ? raw.slice(cut + 1) : raw
-}
+export { schemeFileName } from './centerTabs'
 
 /** 由模型构造模型详情标签（label 取模型编号）。 */
 export function modelTab(model: {
@@ -71,4 +67,25 @@ export function fileTab(taskId: string, path: string, label?: string): ShellTab 
     kind: 'file',
     payload: { taskId, path },
   }
+}
+
+/** 由任意产物构造通用产物标签（图谱产物没有任务号，必须走这一支）。 */
+export function artifactTab(artifact: ArtifactRef): ShellTab {
+  return {
+    key: artifactTabKey(artifact.id),
+    label: artifact.title || artifact.path || artifact.id,
+    kind: 'artifact',
+    payload: { artifact },
+  }
+}
+
+/** 产物 → 可打开的资源标签：方案/任务文件沿用旧视图，其余走通用产物视图。 */
+export function openArtifactTab(artifact: ArtifactRef): ShellTab {
+  if (artifact.source === 'scheme' && artifact.scheme_name) {
+    return schemeTab(artifact.scheme_name, artifact.title || artifact.scheme_name)
+  }
+  if (artifact.source === 'task_file' && artifact.task_id && artifact.path) {
+    return fileTab(artifact.task_id, artifact.path, artifact.title || artifact.path)
+  }
+  return artifactTab(artifact)
 }

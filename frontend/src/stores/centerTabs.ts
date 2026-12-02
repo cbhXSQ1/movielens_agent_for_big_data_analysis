@@ -8,7 +8,7 @@ import { ref } from 'vue'
 import { SHELL_STORAGE_KEYS } from '@/components/shellConfig'
 import type { ResourceTabKind, ShellTab } from '@/components/centerTabs'
 
-const KINDS: readonly ResourceTabKind[] = ['model', 'scheme', 'file']
+const KINDS: readonly ResourceTabKind[] = ['model', 'scheme', 'file', 'artifact']
 
 /** 宽松校验：只接受形状完整的标签，破损条目丢弃（不因一处坏数据丢整份）。 */
 function isShellTab(value: unknown): value is ShellTab {

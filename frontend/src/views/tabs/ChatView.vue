@@ -10,13 +10,16 @@ import OfflineToolForm from '@/components/chat/OfflineToolForm.vue'
 import { useArtifactsStore } from '@/stores/artifacts'
 import { useChatStore } from '@/stores/chat'
 import { useConversationsStore } from '@/stores/conversations'
+import { useCenterTabsStore } from '@/stores/centerTabs'
 import { useSettingsStore } from '@/stores/settings'
 import { useResultTabNav } from '@/composables/useResultTabNav'
+import { openArtifactTab } from '@/components/centerTabViews'
 import type { AgentMode, ArtifactRef, NodeId, ReasoningEffort } from '@/api/types'
 
 const chat = useChatStore()
 const conversations = useConversationsStore()
 const artifacts = useArtifactsStore()
+const centerTabs = useCenterTabsStore()
 const settings = useSettingsStore()
 const nav = useResultTabNav()
 
@@ -185,9 +188,11 @@ function onResultNavigate(tab: string): void {
 }
 
 function onOpenArtifact(artifact: ArtifactRef): void {
+  const tab = openArtifactTab(artifact)
+  centerTabs.open(tab)
   const cid = currentId.value
   if (cid) artifacts.openTab(cid, artifact.id)
-  onResultNavigate(artifact.id)
+  onResultNavigate(tab.key)
 }
 
 function selectMode(next: AgentMode): void {
