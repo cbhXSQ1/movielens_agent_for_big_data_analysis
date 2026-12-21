@@ -12,7 +12,7 @@ export type PanelKey = 'list' | 'tree' | 'resources' | 'progress'
 export type ResultTabKey = string
 
 /** 固定标签的联合字面量（用于类型校验）。 */
-export type FixedTabKey = 'chat' | 'score' | 'report' | 'metrics' | 'basis' | 'ml' | 'kg'
+export type FixedTabKey = 'chat' | 'iter4' | 'score' | 'report' | 'metrics' | 'basis' | 'ml' | 'kg'
 
 export interface ShellPanelDef {
   key: PanelKey
@@ -46,7 +46,7 @@ export const LEFT_RAIL_WIDTH = {
   step: 16,
 } as const
 
-/** 中栏固定 7 个标签（顺序与原型一致）。 */
+/** 中栏固定标签（默认仅展示对话，其余按需打开）。 */
 export const FIXED_TABS: readonly ShellTabDef[] = [
   { key: 'chat', label: '对话' },
   { key: 'score', label: '五维评分', closable: true },
@@ -55,6 +55,7 @@ export const FIXED_TABS: readonly ShellTabDef[] = [
   { key: 'basis', label: '方案依据', closable: true },
   { key: 'ml', label: '迭代二模型', closable: true },
   { key: 'kg', label: '知识图谱', closable: true },
+  { key: 'iter4', label: 'PTC 实验', closable: true },
 ]
 
 /** 基础「对话」标签。 */
@@ -88,4 +89,5 @@ export const CLOSABLE_TAB_KEYS: readonly ResultTabKey[] = [
   'basis',
   'ml',
   'kg',
+  'iter4',
 ]

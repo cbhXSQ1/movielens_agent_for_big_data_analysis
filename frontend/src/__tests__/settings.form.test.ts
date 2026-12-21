@@ -51,12 +51,12 @@ afterEach(() => {
 })
 
 describe('设置表单 · 只保存供应商连接', () => {
-  it('没有启用开关，并说明是否使用模型由对话模式决定', () => {
+  it('没有启用开关，只呈现精简连接表单', () => {
     const wrapper = mountForm()
     expect(wrapper.find('[data-testid="settings-enabled"]').exists()).toBe(false)
-    expect(wrapper.text()).toContain('这里只保存模型供应商连接')
-    expect(wrapper.text()).toContain('选“自动”才会调用模型')
-    expect(wrapper.text()).toContain('连接信息来自前端 .env.local')
+    expect(wrapper.find('[data-testid="settings-api-base"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="settings-api-key"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="settings-model"]').exists()).toBe(true)
   })
 
   it('表单从 VITE_LLM_* 预填，密钥不渲染到页面', () => {
@@ -230,5 +230,17 @@ describe('设置表单 · 供应商档案', () => {
 
     expect(confirm).toHaveBeenCalled()
     expect(providersApi.deleteProvider).toHaveBeenCalledWith('工作机')
+  })
+
+  it('存在多条供应商且未选中时禁用删除按钮', async () => {
+    providersApi.listProviders.mockResolvedValueOnce({
+      ok: true,
+      providers: [saved, { ...saved, name: '备用' }],
+    })
+    const wrapper = mountForm()
+    await flushPromises()
+
+    const del = wrapper.find('[data-testid="settings-provider-delete"]')
+    expect(del.attributes('disabled')).toBeDefined()
   })
 })

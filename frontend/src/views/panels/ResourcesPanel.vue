@@ -98,35 +98,38 @@ watch(
   min-height: 0;
 }
 .resources-panel__tabs {
-  display: flex;
+  display: grid;
   flex: 0 0 auto;
-  flex-wrap: wrap;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 5px;
-  padding: 11px 12px;
-  border-bottom: 1px solid var(--n-border-color, #e6e9f0);
-  background: linear-gradient(180deg, #fbfcff 0%, #fff 100%);
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border, rgba(15, 23, 42, 0.075));
+  background: transparent;
 }
 .resources-panel__tab {
-  flex: 0 0 auto;
-  padding: 4px 9px;
-  border: 1px solid var(--n-border-color, #e6e9f0);
-  border-radius: 8px;
-  background: var(--n-color, #fff);
-  color: var(--n-text-color-2, #4b5563);
-  font-size: var(--ml-text-xs, 11px);
-  line-height: 1.45;
+  min-width: 0;
+  padding: 5px 6px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: var(--surface-2, rgba(15, 23, 42, 0.045));
+  color: var(--text-2, #4a5060);
+  font-size: 12.5px;
+  line-height: 1.4;
+  text-align: center;
   white-space: nowrap;
   cursor: pointer;
+  transition: all 0.15s ease;
 }
 .resources-panel__tab:hover {
-  border-color: #b9cdf5;
-  color: var(--n-text-color-1, #1f2733);
+  background: rgba(255, 255, 255, 0.72);
+  color: var(--text, #111318);
 }
 .resources-panel__tab--active {
-  border-color: transparent;
-  background: var(--purple-bg, #efeafd);
-  color: var(--purple, #8b5cf0);
+  background: #fff;
+  border-color: rgba(255, 255, 255, 0.9);
+  color: var(--purple, #5e5ce6);
   font-weight: 600;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
 }
 .resources-panel__body {
   flex: 1 1 auto;

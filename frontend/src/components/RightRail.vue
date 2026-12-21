@@ -82,15 +82,16 @@ const durationText = computed(() => {
   return `${m} 分 ${s} 秒`
 })
 
-const gridEntries: ResultTabKey[] = ['score', 'report', 'metrics', 'basis', 'ml', 'kg']
+const gridEntries: ResultTabKey[] = ['score', 'report', 'metrics', 'basis', 'ml', 'kg', 'iter4']
 
 const gridLabels: Record<string, string> = {
   score: '五维评分',
   report: '评估报告',
   metrics: '指标 JSON',
   basis: '方案依据',
-  ml: '迭代二模型',
+  ml: '模型列表',
   kg: '知识图谱',
+  iter4: 'PTC 实验',
 }
 
 function openResult(key: ResultTabKey): void {
@@ -110,17 +111,16 @@ function onCollapse(): void {
   <aside class="rightrail" aria-label="上下文摘要" data-testid="right-rail">
     <div class="right-head">
       <b>上下文</b>
-      <span class="sub">只读摘要</span>
       <button
         type="button"
         class="collapse"
-        title="收起右栏"
+        title="收起"
         aria-label="收起右栏"
         data-testid="right-collapse"
         @click="onCollapse"
       >
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M9 18l6-6-6-6" />
+          <path d="M18 6 6 18M6 6l12 12" />
         </svg>
       </button>
     </div>
@@ -147,7 +147,7 @@ function onCollapse(): void {
 
     <!-- 版本与时间边界 -->
     <div class="right-section">
-      <div class="right-title">版本与时间边界</div>
+      <div class="right-title">版本</div>
       <template v-if="hasBoundaries">
         <div v-for="row in verRows" :key="row.key" class="rp-row">
           <span>{{ row.label }}</span><b>{{ row.value || '—' }}</b>
@@ -156,12 +156,12 @@ function onCollapse(): void {
           <span>{{ row.label }}</span><b>{{ row.value || '—' }}</b>
         </div>
       </template>
-      <p v-else class="right-caption" data-testid="right-no-boundaries">暂无（先跑一次任务）</p>
+      <p v-else class="right-caption" data-testid="right-no-boundaries">暂无</p>
     </div>
 
     <!-- 全部产物（真实 artifacts，按对话隔离） -->
     <div class="right-section">
-      <div class="right-title">全部产物 <span v-if="allArtifacts.length">· {{ allArtifacts.length }}</span></div>
+      <div class="right-title">产物 <span v-if="allArtifacts.length">· {{ allArtifacts.length }}</span></div>
       <div v-if="allArtifacts.length" class="rp-artifacts">
         <button
           v-for="item in allArtifacts"
@@ -180,8 +180,7 @@ function onCollapse(): void {
 
     <!-- 结果视图 -->
     <div class="right-section">
-      <div class="right-title">结果视图</div>
-      <p class="right-caption">点开后在中栏新开标签页查看</p>
+      <div class="right-title">视图</div>
       <div class="rp-grid">
         <button
           v-for="key in gridEntries"
@@ -193,7 +192,5 @@ function onCollapse(): void {
         </button>
       </div>
     </div>
-
-    <div class="rp-foot">只读摘要 · 上传、删除、模型管理等完整功能在左栏。</div>
   </aside>
 </template>

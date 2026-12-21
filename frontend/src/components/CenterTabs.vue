@@ -14,6 +14,7 @@ import MetricsView from '@/views/tabs/MetricsView.vue'
 import BasisView from '@/views/tabs/BasisView.vue'
 import MlView from '@/views/tabs/MlView.vue'
 import KgView from '@/views/tabs/KgView.vue'
+import Iter4View from '@/views/tabs/Iter4View.vue'
 
 const active = defineModel<ResultTabKey>('active', { default: 'chat' })
 
@@ -27,6 +28,7 @@ const emit = defineEmits<{
 
 const VIEW_COMPONENTS: Record<ResultTabKey, Component> = {
   chat: ChatView,
+  iter4: Iter4View,
   score: ScoreView,
   report: ReportView,
   metrics: MetricsView,

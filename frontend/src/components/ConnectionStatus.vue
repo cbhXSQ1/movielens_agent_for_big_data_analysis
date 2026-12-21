@@ -21,9 +21,9 @@ const state = computed<State>(() => {
 })
 
 const statusText = computed(() => {
-  if (state.value === 'online') return '已连接'
-  if (state.value === 'checking') return '连接中…'
-  return '后端未连接'
+  if (state.value === 'online') return '在线'
+  if (state.value === 'checking') return '连接中'
+  return '离线'
 })
 
 const detail = computed(() => {
@@ -127,12 +127,12 @@ async function retry(): Promise<void> {
   animation: conn-spin 1.1s linear infinite;
 }
 .conn-capsule--offline {
-  border-color: rgba(208, 48, 80, 0.28);
-  background: rgba(208, 48, 80, 0.08);
-  color: #c02a49;
+  border-color: var(--n-border-color, #e6e9f0);
+  background: transparent;
+  color: var(--text-3, #6e7280);
 }
 .conn-capsule--offline .conn-capsule__dot {
-  color: #d03050;
+  color: var(--text-4, #9ba0ac);
 }
 @keyframes conn-spin {
   to {

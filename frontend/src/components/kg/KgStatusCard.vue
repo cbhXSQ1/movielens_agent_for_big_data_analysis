@@ -132,13 +132,12 @@ const headerLabel = computed(() => {
             {{ headerLabel }}
           </span>
         </h3>
-        <p class="kg-status__sub" data-testid="kg-status-sub">
+        <p v-if="version || status?.manifest_hash" class="kg-status__sub" data-testid="kg-status-sub">
           <template v-if="version">
-            版本 <span class="mono">{{ version }}</span>
+            <span class="mono">{{ version }}</span>
           </template>
-          <template v-else>尚未选择图谱版本</template>
           <template v-if="status?.manifest_hash">
-            · 清单哈希 {{ status.manifest_hash }}
+            <span v-if="version"> · </span>{{ status.manifest_hash }}
           </template>
         </p>
       </div>
@@ -161,12 +160,11 @@ const headerLabel = computed(() => {
           </div>
         </template>
         <template v-else>
-          <p>还没有可用的图谱。</p>
           <p v-if="buildError" class="kg-status__error" data-testid="kg-status-build-error">
             {{ buildError }}
           </p>
           <n-button size="small" type="primary" data-testid="kg-status-build" @click="emit('build')">
-            去左栏构建图谱
+            构建图谱
           </n-button>
         </template>
       </div>

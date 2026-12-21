@@ -36,12 +36,10 @@ watch(cid, () => {
 
 <template>
   <div class="conversation-tree-panel" data-testid="panel-tree">
-    <p class="conversation-tree-panel__hint">
-      下方是当前对话的缩略预览；点「放大查看」打开浮窗看大图（横/纵滑块平移、每个回合带编号与提问/回复摘要、悬停预览、点一下固定详情、「切到这里」接着聊）。
-    </p>
+    <p class="conversation-tree-panel__title">对话树</p>
 
     <p v-if="!cid" class="conversation-tree-panel__empty">
-      未选择对话
+      暂无对话
     </p>
 
     <template v-else>
@@ -72,15 +70,15 @@ watch(cid, () => {
   gap: 16px;
   padding: 16px;
 }
-.conversation-tree-panel__hint {
+.conversation-tree-panel__title {
   margin: 0;
-  color: var(--n-text-color-2, #4b5563);
-  font-size: var(--ml-text-sm, 15px);
-  line-height: var(--ml-leading, 1.7);
+  color: var(--text, #111318);
+  font-size: 15px;
+  font-weight: 600;
 }
 .conversation-tree-panel__empty {
   margin: 0;
-  color: var(--n-text-color-3, #6b7280);
-  font-size: var(--ml-text-sm, 15px);
+  color: var(--text-3, #6d7485);
+  font-size: 13.5px;
 }
 </style>

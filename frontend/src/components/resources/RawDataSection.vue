@@ -29,9 +29,6 @@ function refresh(): void {
       </n-button>
     </header>
     <p v-if="rawDir" class="resource-section__dir" data-testid="raw-dir">{{ rawDir }}</p>
-    <p class="resource-section__hint" data-testid="raw-hint">
-      原始数据在运行数据的机器上维护。
-    </p>
 
     <n-spin :show="rawLoading">
       <n-empty

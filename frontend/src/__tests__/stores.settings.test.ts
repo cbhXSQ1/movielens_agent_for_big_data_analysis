@@ -244,4 +244,32 @@ describe('settings · 供应商档案', () => {
     expect(providersApi.deleteProvider).toHaveBeenCalledWith('工作机')
     expect(settings.providers).toEqual([])
   })
+
+  it('autoLoadProvider 启动时自动应用第一条已保存档案', async () => {
+    providersApi.listProviders.mockResolvedValue({
+      ok: true,
+      providers: [savedProvider],
+    })
+    const settings = useSettingsStore()
+
+    const applied = await settings.autoLoadProvider()
+
+    expect(applied).toBe(true)
+    expect(providersApi.listProviders).toHaveBeenCalledTimes(1)
+    expect(settings.llm.model).toBe('saved-model')
+    expect(settings.hasOverride).toBe(true)
+  })
+
+  it('autoLoadProvider 已有配置时不重复请求；后端失败时静默返回 false', async () => {
+    const preset = useSettingsStore()
+    preset.update({ api_base: 'http://preset/v1', api_key: 'sk-p', model: 'm-p' })
+    expect(await preset.autoLoadProvider()).toBe(true)
+    expect(providersApi.listProviders).not.toHaveBeenCalled()
+
+    setActivePinia(createPinia())
+    providersApi.listProviders.mockRejectedValueOnce(new Error('offline'))
+    const offline = useSettingsStore()
+    expect(await offline.autoLoadProvider()).toBe(false)
+    expect(offline.hasOverride).toBe(false)
+  })
 })

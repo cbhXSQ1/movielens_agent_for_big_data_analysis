@@ -17,10 +17,10 @@ const show = defineModel<boolean>('show', { default: false })
       class="settings-modal"
       data-testid="settings-modal"
       role="dialog"
-      aria-label="设置 · 大模型供应商"
+      aria-label="设置"
       :bordered="false"
-      title="设置 · 大模型供应商"
-      :style="{ width: 'min(560px, 92vw)' }"
+      title="设置"
+      :style="{ width: 'min(440px, 92vw)' }"
     >
       <SettingsForm v-if="show" @close="show = false" />
     </n-card>

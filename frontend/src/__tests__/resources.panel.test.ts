@@ -143,14 +143,13 @@ describe('FG.1 · 资源面板六段框架', () => {
 })
 
 describe('FG.2 · 原始数据：只读列表 + 提示（远端不提供上传）', () => {
-  it('不再渲染上传按钮，并显示维护位置提示', async () => {
+  it('不再渲染上传按钮，且不请求上传接口', async () => {
     const wrapper = mountPanel()
     await flushPromises()
 
     expect(wrapper.find('[data-testid="raw-upload-btn"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="raw-upload-input"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="raw-upload-name"]').exists()).toBe(false)
-    expect(wrapper.text()).toContain('原始数据在运行数据的机器上维护')
 
     const paths = fetchMock.mock.calls.map(([url]) => new URL(String(url)).pathname)
     expect(paths).not.toContain('/api/data/raw/upload')

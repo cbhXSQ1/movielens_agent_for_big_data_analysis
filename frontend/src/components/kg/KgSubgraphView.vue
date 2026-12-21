@@ -23,11 +23,11 @@ const connection = useConnectionStore()
 const mode = ref<'columns' | 'radial'>('columns')
 const focus = ref<KgEvidenceTarget | null>(null)
 const depth = ref(2)
-const nodeLimit = ref(65)
+const nodeLimit = ref(28)
 const minRating = ref(1)
-const minUsers = ref(1)
-const minMovies = ref(1)
-const minGenres = ref(1)
+const minUsers = ref(6)
+const minMovies = ref(14)
+const minGenres = ref(8)
 const hoverId = ref<string | null>(null)
 
 const TYPE_OPTIONS = [
@@ -54,11 +54,11 @@ function ensureTypeSelected(): void {
 function resetFilters(): void {
   selectedTypes.value = TYPE_OPTIONS.map((item) => item.key)
   depth.value = 2
-  nodeLimit.value = 65
+  nodeLimit.value = 28
   minRating.value = 1
-  minUsers.value = 1
-  minMovies.value = 1
-  minGenres.value = 1
+  minUsers.value = 6
+  minMovies.value = 14
+  minGenres.value = 8
 }
 const override = ref<{
   nodes: unknown[]
@@ -114,6 +114,8 @@ let columnSource: SubgraphSource | null = null
 
 const layout = computed(() => {
   const options = {
+    width: 780,
+    height: 460,
     depth: depth.value,
     limit: nodeLimit.value,
     minRating: minRating.value,
@@ -162,25 +164,43 @@ function nodeOpacity(id: string): number {
   return !neighbors.value || neighbors.value.has(id) ? 1 : 0.14
 }
 
+const nodeById = computed(() => {
+  const map = new Map<string, KgLayoutNode>()
+  for (const node of layout.value.nodes) map.set(node.id, node)
+  return map
+})
+
+function edgePath(edge: KgRawEdge): string {
+  const a = nodeById.value.get(edge.s)
+  const b = nodeById.value.get(edge.t)
+  if (!a || !b) return ''
+  if (mode.value === 'radial') {
+    return `M ${a.x} ${a.y} L ${b.x} ${b.y}`
+  }
+  const cx = (a.x + b.x) / 2
+  return `M ${a.x} ${a.y} C ${cx} ${a.y}, ${cx} ${b.y}, ${b.x} ${b.y}`
+}
+
 function edgeOpacity(edge: KgRawEdge): number {
-  if (!neighbors.value) return 0.75
-  return neighbors.value.has(edge.s) && neighbors.value.has(edge.t) ? 0.95 : 0.08
+  if (!neighbors.value) return edge.type === 'belongs' ? 0.28 : 0.22
+  return neighbors.value.has(edge.s) && neighbors.value.has(edge.t) ? 0.92 : 0.05
 }
 
 function edgeStroke(edge: KgRawEdge): string {
-  if (edge.type === 'belongs') return '#9BD3BC'
-  return (edge.rating ?? 0) >= 4 ? '#8B93D9' : '#A9B6DA'
+  if (edge.type === 'belongs') return '#22A06B'
+  return (edge.rating ?? 0) >= 4 ? '#5E5CE6' : '#0A84FF'
 }
 
 function edgeWidth(edge: KgRawEdge): number {
-  if (!neighbors.value) return 1
-  return neighbors.value.has(edge.s) && neighbors.value.has(edge.t) ? 2.2 : 1
+  if (!neighbors.value) return edge.type === 'belongs' ? 1.15 : 1.05
+  return neighbors.value.has(edge.s) && neighbors.value.has(edge.t) ? 2.1 : 0.8
 }
 
-const dense = computed(() => layout.value.nodes.length > 30)
+const dense = computed(() => layout.value.nodes.length > 34)
 
-/** 节点多时只保留用户/类型标签与中心标签，避免中列文字重叠。 */
+/** 节点多时保留用户/类型/中心/悬停邻居标签，避免重叠。 */
 function showLabel(node: KgLayoutNode): boolean {
+  if (neighbors.value?.has(node.id)) return true
   return !dense.value || node.center || node.type !== 'movie'
 }
 
@@ -350,10 +370,6 @@ async function recalc(): Promise<void> {
   }
 }
 
-const floorNote = computed(
-  () => `下限 用户≥${minUsers.value} / 电影≥${minMovies.value} / 类型≥${minGenres.value}`,
-)
-
 const columnHeaders = computed(() =>
   [
     { key: 'user', label: '用户', x: 128 },
@@ -393,12 +409,7 @@ defineExpose({ focusOn, exitFocus })
 <template>
   <section class="card kg-subgraph-view" data-testid="kg-subgraph-view">
     <header class="kg-card-head">
-      <div>
-        <h3>子图浏览 <span class="kg-tag">kg_subgraph</span></h3>
-        <p class="kg-card-sub">
-          三列分层：用户 → 电影 → 类型 · 单击看证据 · 双击节点聚焦 · 双击空白或中心返回
-        </p>
-      </div>
+      <h3>子图浏览</h3>
       <span class="kg-tag" data-testid="kg-subgraph-stat">{{ statText }}</span>
     </header>
 
@@ -449,6 +460,8 @@ defineExpose({ focusOn, exitFocus })
         <select v-model.number="nodeLimit" data-testid="kg-node-limit">
           <option :value="10">10</option>
           <option :value="20">20</option>
+          <option :value="28">28</option>
+          <option :value="40">40</option>
           <option :value="65">65</option>
           <option :value="120">120</option>
         </select>
@@ -461,34 +474,32 @@ defineExpose({ focusOn, exitFocus })
           <option :value="5">5</option>
         </select>
       </label>
-      <button type="button" class="kg-btn" data-testid="kg-recalc" @click="recalc">重算</button>
-      <button type="button" class="kg-btn kg-btn--ghost" data-testid="kg-reset" @click="resetFilters">重置</button>
+      <div class="kg-toolbar-actions">
+        <button type="button" class="kg-btn kg-btn--primary" data-testid="kg-recalc" @click="recalc">重算</button>
+        <button type="button" class="kg-btn kg-btn--ghost" data-testid="kg-reset" @click="resetFilters">重置</button>
+      </div>
     </div>
-    <p class="kg-toolbar-note">
-      勾选类型即时过滤；改「每类下限 / 深度 / 节点上限 / 评分下限」后点重算。
-      {{ floorNote }}
-    </p>
 
     <p v-if="error" class="kg-error" data-testid="kg-subgraph-error">{{ error }}</p>
 
     <n-spin :show="loading">
       <p v-if="!hasData && !loading" class="kg-empty" data-testid="kg-subgraph-empty">
-        没有可展示的子图。可能实体不在当前图谱，或没有有效连接。
+        暂无子图数据
       </p>
 
       <div v-else class="kg-canvas">
-        <svg viewBox="0 0 780 420" role="img" aria-label="知识图谱子图" @dblclick.self="exitFocus">
+        <svg viewBox="0 0 780 460" role="img" aria-label="知识图谱子图" @dblclick.self="exitFocus">
           <template v-if="mode === 'columns'">
             <g v-for="column in columnHeaders" :key="column.key">
               <line
-                :x1="column.x" y1="58" :x2="column.x" y2="400"
-                stroke="#EEF0F6" stroke-dasharray="3 6"
+                :x1="column.x" y1="54" :x2="column.x" y2="438"
+                stroke="#EDF1F7" stroke-dasharray="2 6"
               />
               <text
-                :x="column.x" y="40" text-anchor="middle"
+                :x="column.x" y="36" text-anchor="middle"
                 :data-testid="`kg-column-${column.key}`"
-                :fill="column.key === 'user' ? '#8B5CF0' : column.key === 'movie' ? '#3D7EF2' : '#279268'"
-                font-size="11" font-weight="700"
+                :fill="column.key === 'user' ? '#5E5CE6' : column.key === 'movie' ? '#0A84FF' : '#1F9D68'"
+                font-size="12" font-weight="600"
               >
                 {{ column.label }}
               </text>
@@ -497,25 +508,25 @@ defineExpose({ focusOn, exitFocus })
           <template v-else>
             <circle
               v-for="radius in [112, 182]" :key="radius"
-              cx="390" cy="210" :r="radius"
-              fill="none" stroke="#EEF0F6" stroke-dasharray="3 6"
+              cx="390" cy="230" :r="radius"
+              fill="none" stroke="#EDF1F7" stroke-dasharray="3 6"
             />
-            <text x="390" y="24" text-anchor="middle" fill="#9BA0AC" font-size="10">
+            <text x="390" y="24" text-anchor="middle" fill="#949BAA" font-size="11">
               聚焦视图 · 中心：{{ centerLabel }} · 双击空白或中心返回
             </text>
           </template>
 
-          <line
+          <path
             v-for="(edge, index) in layout.edges"
             :key="`edge-${index}-${edge.s}-${edge.t}`"
-            :x1="layout.nodes.find((node) => node.id === edge.s)?.x ?? 0"
-            :y1="layout.nodes.find((node) => node.id === edge.s)?.y ?? 0"
-            :x2="layout.nodes.find((node) => node.id === edge.t)?.x ?? 0"
-            :y2="layout.nodes.find((node) => node.id === edge.t)?.y ?? 0"
+            :d="edgePath(edge)"
+            fill="none"
             :stroke="edgeStroke(edge)"
             :stroke-width="edgeWidth(edge)"
-            :stroke-dasharray="edge.type === 'belongs' ? '3 4' : undefined"
+            :stroke-dasharray="edge.type === 'belongs' ? '4 4' : undefined"
+            stroke-linecap="round"
             :opacity="edgeOpacity(edge)"
+            class="kg-edge"
           />
 
           <g
@@ -534,24 +545,28 @@ defineExpose({ focusOn, exitFocus })
             @keydown.space.prevent="openEvidence(node)"
           >
             <circle
+              :cx="node.x" :cy="node.y" :r="node.center ? node.r + 7 : node.r + 4"
+              :fill="nodeColor(node)" :opacity="node.center ? 0.18 : 0.10"
+            />
+            <circle
               v-if="node.center"
-              :cx="node.x" :cy="node.y" :r="node.r + 6"
-              fill="none" :stroke="nodeColor(node)" stroke-dasharray="3 3" opacity="0.55"
+              :cx="node.x" :cy="node.y" :r="node.r + 7"
+              fill="none" :stroke="nodeColor(node)" stroke-width="1.2" opacity="0.55"
             />
             <circle
               class="kg-node__dot"
               :cx="node.x" :cy="node.y" :r="node.r"
-              :fill="nodeColor(node)" stroke="#fff" stroke-width="1.6"
+              :fill="nodeColor(node)" stroke="#fff" stroke-width="1.8"
             >
               <title>{{ node.label }} · {{ node.type }}{{ node.center ? '（中心）' : '' }}</title>
             </circle>
             <text
               v-if="showLabel(node)"
-              :x="node.labelSide === 'left' ? node.x - node.r - 9 : node.x + node.r + 9"
+              :x="node.labelSide === 'left' ? node.x - node.r - 10 : node.x + node.r + 10"
               :y="node.labelSide === 'bottom' ? node.y + node.r + 15 : node.y + 3.5"
               :text-anchor="node.labelSide === 'left' ? 'end' : node.labelSide === 'bottom' ? 'middle' : 'start'"
-              :font-weight="node.center ? 700 : 400"
-              :fill="node.center ? nodeColor(node) : undefined"
+              :font-weight="node.center || hoverId === node.id ? 600 : 450"
+              :fill="node.center || hoverId === node.id ? '#111318' : undefined"
               class="kg-node-label"
             >
               {{ labelText(node) }}
@@ -561,11 +576,10 @@ defineExpose({ focusOn, exitFocus })
       </div>
     </n-spin>
 
-    <div class="kg-legend">
+    <div v-if="hasData" class="kg-legend">
       <span><i style="background: #8B5CF0" />用户</span>
       <span><i style="background: #3D7EF2" />电影</span>
       <span><i style="background: #279268" />类型</span>
-      <span class="muted">实线 rated · 虚线 belongs · 悬停高亮邻居</span>
     </div>
 
     <p v-if="truncated" class="kg-note" data-testid="kg-subgraph-truncated">
@@ -609,92 +623,119 @@ defineExpose({ focusOn, exitFocus })
 .kg-toolbar {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 10px 12px;
   align-items: flex-end;
-  margin-bottom: 4px;
+  margin-bottom: 12px;
 }
-.kg-toolbar-note {
-  margin: 0 0 8px;
-  color: var(--n-text-color-3, #999);
-  font-size: var(--fs-xs, 11px);
+.kg-toolbar-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  white-space: nowrap;
 }
 .kg-field {
   display: flex;
   flex-direction: column;
-  gap: 3px;
-  font-size: var(--fs-xs, 11px);
-  color: var(--n-text-color-3, #999);
+  gap: 4px;
+  font-size: 12px;
+  color: var(--text-3, #6d7485);
 }
 .kg-field select,
 .kg-field input[type='number'] {
   width: 72px;
-  padding: 3px 6px;
-  border: 1px solid var(--border);
-  border-radius: 7px;
-  background: #fff;
-  color: var(--n-text-color-1, #1f2733);
-  font-size: var(--fs-sm, 12px);
+  height: 32px;
+  padding: 0 8px;
+  border: 1px solid var(--border, rgba(15, 23, 42, 0.09));
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.78);
+  color: var(--text, #111318);
+  font-size: 13px;
+  box-sizing: border-box;
 }
 .kg-field--types {
-  min-width: 260px;
+  min-width: 0;
+  margin-right: 4px;
 }
 .kg-type-list {
   display: flex;
-  gap: 8px;
-  padding: 3px 0;
-  color: var(--n-text-color-2, #4b5563);
-  font-size: var(--fs-sm, 12px);
+  align-items: center;
+  height: 32px;
+  gap: 12px;
+  color: var(--text-2, #4a5060);
+  font-size: 13px;
 }
 .kg-type-list label {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
+  gap: 4px;
   white-space: nowrap;
 }
 .kg-btn {
-  padding: 5px 10px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: #fff;
-  color: var(--n-text-color-2, #4b5563);
-  font-size: var(--fs-sm, 12px);
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--border, rgba(15, 23, 42, 0.09));
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.8);
+  color: var(--text-2, #4a5060);
+  font-size: 13px;
+  white-space: nowrap;
   cursor: pointer;
+  transition: all 0.15s ease;
+}
+.kg-btn--primary {
+  background: var(--text, #111318);
+  border-color: transparent;
+  color: #fff;
 }
 .kg-btn:hover {
-  border-color: var(--n-primary-color, #2f6fed);
-  color: var(--n-primary-color, #2f6fed);
+  border-color: var(--blue, #0a84ff);
+  color: var(--blue, #0a84ff);
+}
+.kg-btn--primary:hover {
+  opacity: 0.9;
+  border-color: transparent;
+  color: #fff;
 }
 .kg-btn--ghost {
-  color: var(--n-text-color-3, #999);
+  color: var(--text-3, #6d7485);
 }
 .kg-canvas {
   position: relative;
-  min-height: 420px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
+  min-height: 460px;
+  border: 1px solid var(--border, rgba(15, 23, 42, 0.075));
+  border-radius: 16px;
   overflow: hidden;
-  background-image: radial-gradient(#dfe5f0 1px, transparent 1px);
-  background-size: 20px 20px;
+  background-color: #fafbfe;
+  background-image: radial-gradient(rgba(15, 23, 42, 0.06) 1px, transparent 1px);
+  background-size: 22px 22px;
 }
 .kg-canvas svg {
   display: block;
   width: 100%;
-  height: 420px;
+  height: 460px;
+}
+.kg-edge {
+  transition: opacity 0.16s ease, stroke-width 0.16s ease;
 }
 .kg-node {
   cursor: pointer;
-  transition: opacity 0.12s;
+  transition: opacity 0.16s ease;
 }
 .kg-node:focus {
   outline: none;
 }
 .kg-node:focus-visible .kg-node__dot {
-  stroke: #1f2733;
+  stroke: #111318;
   stroke-width: 2.4;
 }
 .kg-node-label {
-  font-size: 9px;
-  fill: var(--n-text-color-3, #999);
+  font-size: 10px;
+  fill: #4a5060;
+  paint-order: stroke;
+  stroke: #fafbfe;
+  stroke-width: 3px;
+  stroke-linejoin: round;
   pointer-events: none;
 }
 .kg-legend {
@@ -714,8 +755,12 @@ defineExpose({ focusOn, exitFocus })
 }
 .kg-empty {
   margin: 0;
-  color: var(--n-text-color-3, #999);
-  font-size: var(--fs-sm, 12px);
+  padding: 28px 0;
+  text-align: center;
+  color: var(--text-4, #949baa);
+  font-size: 13.5px;
+  border-radius: 14px;
+  background: rgba(15, 23, 42, 0.02);
 }
 .kg-error {
   margin: 0 0 7px;

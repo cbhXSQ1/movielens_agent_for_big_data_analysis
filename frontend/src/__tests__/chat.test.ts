@@ -77,19 +77,46 @@ describe('FD.1 输入区 + 模式切换', () => {
     await nextTick()
     expect(wrapper.find('[data-testid="chat-input"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="chat-ptc-hint"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="chat-ptc-hint"]').text()).toContain('全部工具')
+    expect(wrapper.find('[data-testid="chat-ptc-hint"]').text()).not.toContain('两个工具')
   })
 
-  it('模式按钮与空消息提示使用白话标签', () => {
+  it('思考档位弹层在点击外部或按 Escape 时收起，且手动模式不提示 Ctrl+Enter', async () => {
+    const wrapper = mountChat(pinia, { attachTo: document.body } as never)
+    const pill = wrapper.find('[data-testid="chat-reasoning-pill"]')
+
+    await pill.trigger('click')
+    await nextTick()
+    expect(wrapper.find('.think-pop').classes()).toContain('show')
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    await nextTick()
+    expect(wrapper.find('.think-pop').classes()).not.toContain('show')
+
+    await pill.trigger('click')
+    await nextTick()
+    expect(wrapper.find('.think-pop').classes()).toContain('show')
+
+    document.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+    await nextTick()
+    expect(wrapper.find('.think-pop').classes()).not.toContain('show')
+
+    await wrapper.find('[data-testid="chat-mode-offline"]').trigger('click')
+    await nextTick()
+    expect(wrapper.find('[data-testid="chat-no-conversation"]').text()).not.toContain('Ctrl + Enter')
+    wrapper.unmount()
+  })
+
+  it('模式按钮与空消息提示使用简洁标签', () => {
     const wrapper = mountChat(pinia)
-    expect(wrapper.find('[data-testid="chat-mode-llm"]').text()).toContain('自动（用大模型）')
-    expect(wrapper.find('[data-testid="chat-mode-offline"]').text()).toContain('手动（自己选工具）')
+    expect(wrapper.find('[data-testid="chat-mode-llm"]').text()).toContain('自动')
+    expect(wrapper.find('[data-testid="chat-mode-offline"]').text()).toContain('手动')
+    expect(wrapper.find('[data-testid="chat-mode-ptc"]').text()).toContain('PTC')
 
     const empty = mount(MessageList, {
       props: { messages: [], streamingNodeId: null, artifacts: {} },
     })
-    expect(empty.find('[data-testid="chat-empty"]').text()).toContain(
-      '选“自动”由模型选工具，或选“手动”自己选',
-    )
+    expect(empty.find('[data-testid="chat-empty"]').text()).toContain('还没有消息')
   })
 
   it('模式分段控件与提示在输入卡片外（卡片内只有 textarea + 发送键）', () => {

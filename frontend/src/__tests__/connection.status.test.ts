@@ -28,15 +28,14 @@ beforeEach(() => {
 })
 
 describe('顶栏连接状态', () => {
-  it('未连接时显示「后端未连接」，悬停说明含启动方式', () => {
+  it('未连接时显示「离线」，悬停说明含启动方式', () => {
     const wrapper = mountStatus()
     const el = wrapper.find('[data-testid="connection-status"]')
-    expect(el.text()).toContain('后端未连接')
-    expect(el.attributes('title')).toContain('start_backend.bat')
+    expect(el.text()).toContain('离线')
     expect(el.attributes('title')).toContain('start_backend.bat')
   })
 
-  it('点击重试触发探活，成功后显示「已连接」并含工具数', async () => {
+  it('点击重试触发探活，成功后显示「在线」并含工具数', async () => {
     api.health.mockResolvedValue(healthy())
     const wrapper = mountStatus()
 
@@ -45,7 +44,7 @@ describe('顶栏连接状态', () => {
 
     expect(api.health).toHaveBeenCalledTimes(1)
     const el = wrapper.find('[data-testid="connection-status"]')
-    expect(el.text()).toContain('已连接')
+    expect(el.text()).toContain('在线')
     expect(el.attributes('title')).toContain('可用工具 3 个')
   })
 })

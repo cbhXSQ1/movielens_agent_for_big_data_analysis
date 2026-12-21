@@ -1,15 +1,20 @@
 <script setup lang="ts">
-// 迭代四 · PTC 回合结果卡片：展示模型生成的程序、回传模型的 JSON 摘要、
-// 子进程里实际发生的工具调用与用量。所有字段均可缺席（旧数据 / 降级响应），
-// 缺省时按 0 / 空列表呈现，不抛错。
-import { computed } from 'vue'
+// 迭代四 · Codex 式 PTC 执行胶囊卡片：
+// 默认单行折叠摘要，点击展开后在「调用 / 代码 / 摘要」三标签间切换，避免小字堆叠。
+import { computed, ref } from 'vue'
 import type { PtcInfo, PtcToolCall } from '@/api/types'
 
 const props = defineProps<{
   ptc: PtcInfo | null | undefined
+  defaultOpen?: boolean
 }>()
 
+type CardTab = 'calls' | 'code' | 'summary'
+
 const ARGS_PREVIEW_MAX = 120
+const open = ref(Boolean(props.defaultOpen))
+const activeTab = ref<CardTab>('calls')
+const copiedKey = ref<'code' | 'summary' | null>(null)
 
 function isFiniteNumber(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value)
@@ -31,6 +36,8 @@ const toolCalls = computed<PtcToolCall[]>(() => {
   )
 })
 
+const failedCount = computed(() => toolCalls.value.filter((call) => call.ok === false).length)
+
 const modelRequests = computed(() =>
   isFiniteNumber(info.value.model_requests) ? info.value.model_requests : 0,
 )
@@ -43,6 +50,15 @@ const totalTokens = computed(() => {
   return 0
 })
 
+const usageTitle = computed(() => {
+  const usage = info.value.usage
+  if (!usage || typeof usage !== 'object') return undefined
+  const parts: string[] = []
+  if (isFiniteNumber(usage.prompt_tokens)) parts.push(`输入 ${usage.prompt_tokens}`)
+  if (isFiniteNumber(usage.completion_tokens)) parts.push(`输出 ${usage.completion_tokens}`)
+  return parts.length ? parts.join(' / ') : undefined
+})
+
 const repairs = computed(() =>
   isFiniteNumber(info.value.repairs) ? info.value.repairs : 0,
 )
@@ -52,6 +68,11 @@ const code = computed(() =>
 )
 
 const codeLines = computed(() => (code.value ? code.value.split('\n').length : 0))
+
+const hasSummary = computed(() => {
+  const summary = info.value.summary
+  return summary !== undefined && summary !== null
+})
 
 const summaryText = computed(() => {
   const summary = info.value.summary
@@ -64,13 +85,28 @@ const summaryText = computed(() => {
   }
 })
 
-const hasSummary = computed(() => {
-  const summary = info.value.summary
-  return summary !== undefined && summary !== null
+const availableTabs = computed<Array<{ key: CardTab; label: string; count?: string }>>(() => {
+  const list: Array<{ key: CardTab; label: string; count?: string }> = []
+  if (toolCalls.value.length) list.push({ key: 'calls', label: '调用', count: `${toolCalls.value.length}` })
+  if (code.value) list.push({ key: 'code', label: '代码', count: `${codeLines.value}` })
+  if (hasSummary.value) list.push({ key: 'summary', label: '摘要' })
+  return list
 })
 
+const currentTab = computed<CardTab>(() => {
+  if (availableTabs.value.some((tab) => tab.key === activeTab.value)) return activeTab.value
+  return availableTabs.value[0]?.key ?? 'calls'
+})
+
+const hasBody = computed(() => availableTabs.value.length > 0)
+
+function toggleOpen(): void {
+  if (!hasBody.value) return
+  open.value = !open.value
+}
+
 function toolName(call: PtcToolCall): string {
-  return typeof call.name === 'string' && call.name ? call.name : '(未命名工具)'
+  return typeof call.name === 'string' && call.name ? call.name : '(未命名)'
 }
 
 function isOk(call: PtcToolCall): boolean {
@@ -85,10 +121,7 @@ function argsPreview(call: PtcToolCall): string {
   } catch {
     text = String(call.args)
   }
-  if (text.length > ARGS_PREVIEW_MAX) {
-    return `${text.slice(0, ARGS_PREVIEW_MAX)}…`
-  }
-  return text
+  return text.length > ARGS_PREVIEW_MAX ? `${text.slice(0, ARGS_PREVIEW_MAX)}…` : text
 }
 
 function elapsedText(call: PtcToolCall): string {
@@ -98,234 +131,364 @@ function elapsedText(call: PtcToolCall): string {
 function resultBytesText(call: PtcToolCall): string {
   return isFiniteNumber(call.result_bytes) ? `${call.result_bytes} B` : ''
 }
+
+async function copyText(key: 'code' | 'summary', text: string): Promise<void> {
+  try {
+    await navigator.clipboard?.writeText(text)
+    copiedKey.value = key
+    window.setTimeout(() => {
+      if (copiedKey.value === key) copiedKey.value = null
+    }, 1500)
+  } catch {
+    /* 剪贴板不可用时静默忽略 */
+  }
+}
 </script>
 
 <template>
-  <section class="ptc-card" data-testid="ptc-result-card">
-    <header class="ptc-card__head">
-      <span class="ptc-card__title" data-testid="ptc-card-title">PTC 程序执行</span>
-      <span class="ptc-badges">
-        <span class="ptc-badge" data-testid="ptc-meta-tool-calls">
-          工具调用 {{ toolCalls.length }} 次
-        </span>
-        <span class="ptc-badge" data-testid="ptc-meta-model-requests">
-          模型请求 {{ modelRequests }} 次
-        </span>
-        <span class="ptc-badge" data-testid="ptc-meta-tokens">
-          总 Token {{ totalTokens }}
-        </span>
+  <section class="ptc-card" :class="{ 'ptc-card--open': open && hasBody }" data-testid="ptc-result-card">
+    <button
+      type="button"
+      class="ptc-bar"
+      :class="{ 'ptc-bar--static': !hasBody }"
+      :aria-expanded="hasBody ? open : undefined"
+      data-testid="ptc-toggle"
+      @click="toggleOpen"
+    >
+      <span class="ptc-dot" :class="{ 'ptc-dot--fail': failedCount > 0 }" aria-hidden="true" />
+      <span class="ptc-bar__title" data-testid="ptc-card-title">PTC 执行</span>
+
+      <span class="ptc-bar__stats">
+        <span data-testid="ptc-meta-tool-calls">{{ toolCalls.length }} 次调用</span>
+        <span class="sep" aria-hidden="true">·</span>
+        <span data-testid="ptc-meta-model-requests">{{ modelRequests }} 次请求</span>
+        <span class="sep" aria-hidden="true">·</span>
+        <span :title="usageTitle" data-testid="ptc-meta-tokens">{{ totalTokens }} Token</span>
         <span
           v-if="repairs > 0"
-          class="ptc-badge ptc-badge--warn"
+          class="ptc-warn"
           data-testid="ptc-meta-repairs"
         >
-          修复 {{ repairs }} 次
+          修复 {{ repairs }}
         </span>
       </span>
-    </header>
 
-    <ol v-if="toolCalls.length" class="ptc-tools" data-testid="ptc-tool-list">
-      <li
-        v-for="(call, index) in toolCalls"
-        :key="`${toolName(call)}-${index}`"
-        class="ptc-tool"
-        data-testid="ptc-tool-call"
-        :data-status="isOk(call) ? 'ok' : 'failed'"
-      >
-        <span
-          class="ptc-tool__status"
-          :class="isOk(call) ? 'ptc-tool__status--ok' : 'ptc-tool__status--failed'"
-          data-testid="ptc-tool-status"
+      <span v-if="hasBody" class="ptc-chevron" aria-hidden="true">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="m6 4 4 4-4 4" />
+        </svg>
+      </span>
+    </button>
+
+    <div v-if="open && hasBody" class="ptc-body" data-testid="ptc-body">
+      <div class="ptc-tabs-row">
+        <div class="ptc-tabs" role="tablist" aria-label="PTC 详情">
+          <button
+            v-for="tab in availableTabs"
+            :key="tab.key"
+            type="button"
+            role="tab"
+            :aria-selected="currentTab === tab.key"
+            class="ptc-tab"
+            :class="{ active: currentTab === tab.key }"
+            :data-testid="`ptc-tab-${tab.key}`"
+            @click="activeTab = tab.key"
+          >
+            {{ tab.label }}
+            <span v-if="tab.count" class="ptc-tab__count">{{ tab.count }}</span>
+          </button>
+        </div>
+
+        <button
+          v-if="currentTab === 'code' && code"
+          type="button"
+          class="ptc-copy"
+          @click="copyText('code', code)"
         >
-          {{ isOk(call) ? '✓ 成功' : '✗ 失败' }}
-        </span>
-        <span class="ptc-tool__name" data-testid="ptc-tool-name">{{ toolName(call) }}</span>
-        <span v-if="elapsedText(call)" class="ptc-tool__meta" data-testid="ptc-tool-elapsed">
-          {{ elapsedText(call) }}
-        </span>
-        <span
-          v-if="resultBytesText(call)"
-          class="ptc-tool__meta"
-          data-testid="ptc-tool-bytes"
+          {{ copiedKey === 'code' ? '已复制' : '复制' }}
+        </button>
+        <button
+          v-else-if="currentTab === 'summary' && hasSummary"
+          type="button"
+          class="ptc-copy"
+          @click="copyText('summary', summaryText)"
         >
-          {{ resultBytesText(call) }}
-        </span>
-        <code v-if="argsPreview(call)" class="ptc-tool__args" data-testid="ptc-tool-args">
-          {{ argsPreview(call) }}
-        </code>
-      </li>
-    </ol>
+          {{ copiedKey === 'summary' ? '已复制' : '复制' }}
+        </button>
+      </div>
 
-    <details v-if="code" class="ptc-section" data-testid="ptc-code-details">
-      <summary class="ptc-section__summary">
-        生成的 Python 程序
-        <span class="ptc-section__hint">{{ codeLines }} 行</span>
-      </summary>
-      <pre class="ptc-code" data-testid="ptc-code">{{ code }}</pre>
-    </details>
+      <ol v-if="currentTab === 'calls'" class="ptc-calls" data-testid="ptc-tool-list">
+        <li
+          v-for="(call, index) in toolCalls"
+          :key="`${toolName(call)}-${index}`"
+          class="ptc-call"
+          data-testid="ptc-tool-call"
+          :data-status="isOk(call) ? 'ok' : 'failed'"
+        >
+          <span
+            class="ptc-call__dot"
+            :class="isOk(call) ? 'ok' : 'fail'"
+            data-testid="ptc-tool-status"
+          >{{ isOk(call) ? '成功' : '失败' }}</span>
+          <span class="ptc-call__name" data-testid="ptc-tool-name">{{ toolName(call) }}</span>
+          <code v-if="argsPreview(call)" class="ptc-call__args" data-testid="ptc-tool-args">
+            {{ argsPreview(call) }}
+          </code>
+          <span class="ptc-call__meta">
+            <span v-if="elapsedText(call)" data-testid="ptc-tool-elapsed">{{ elapsedText(call) }}</span>
+            <span v-if="resultBytesText(call)" data-testid="ptc-tool-bytes">{{ resultBytesText(call) }}</span>
+          </span>
+        </li>
+      </ol>
 
-    <details v-if="hasSummary" class="ptc-section" data-testid="ptc-summary-details">
-      <summary class="ptc-section__summary">
-        回传模型的 JSON 摘要
-        <span class="ptc-section__hint">模型只看到这段摘要，看不到原始数据</span>
-      </summary>
-      <pre class="ptc-summary" data-testid="ptc-summary">{{ summaryText }}</pre>
-    </details>
+      <div v-else-if="currentTab === 'code'" class="ptc-code-wrap" data-testid="ptc-code-details">
+        <pre class="ptc-code" data-testid="ptc-code">{{ code }}</pre>
+      </div>
+
+      <div v-else-if="currentTab === 'summary'" class="ptc-summary-wrap" data-testid="ptc-summary-details">
+        <pre class="ptc-summary" data-testid="ptc-summary">{{ summaryText }}</pre>
+      </div>
+    </div>
   </section>
 </template>
 
 <style scoped>
 .ptc-card {
   align-self: stretch;
+  width: 100%;
   max-width: 100%;
   margin-top: 8px;
-  padding: 12px 14px;
-  border: 1px solid var(--border, #e5e7ef);
-  border-radius: var(--r-md, 13px);
-  background: var(--surface, #ffffff);
-  box-shadow: var(--shadow-card, 0 1px 2px rgba(29, 30, 34, 0.03));
-  font-size: var(--fs-sm, 13px);
-  color: var(--text, #1d1e22);
+  border: 1px solid rgba(255, 255, 255, 0.8);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.66);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.85) inset, 0 4px 16px rgba(15, 23, 42, 0.045);
+  backdrop-filter: blur(22px) saturate(180%);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
   box-sizing: border-box;
   overflow: hidden;
+  transition: background 0.16s ease, box-shadow 0.16s ease;
 }
-.ptc-card__head {
+.ptc-card--open {
+  background: rgba(255, 255, 255, 0.78);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.9) inset, 0 10px 28px rgba(15, 23, 42, 0.07);
+}
+.ptc-bar {
+  width: 100%;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  gap: 10px;
+  padding: 11px 14px;
+  border: 0;
+  background: transparent;
+  color: var(--text, #111318);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
 }
-.ptc-card__title {
+.ptc-bar--static {
+  cursor: default;
+}
+.ptc-bar:not(.ptc-bar--static):hover {
+  background: rgba(255, 255, 255, 0.45);
+}
+.ptc-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: 0 0 8px;
+  background: #1f9d68;
+  box-shadow: 0 0 0 3px rgba(31, 157, 104, 0.14);
+}
+.ptc-dot--fail {
+  background: #d12c3e;
+  box-shadow: 0 0 0 3px rgba(209, 44, 62, 0.14);
+}
+.ptc-bar__title {
+  font-size: 13.5px;
   font-weight: 600;
-  font-size: var(--fs-md, 14px);
-  color: var(--text, #1d1e22);
-}
-.ptc-badges {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.ptc-badge {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: var(--surface-2, #eff1f7);
-  color: var(--text-2, #5f6472);
-  font-size: var(--fs-xs, 12px);
-  line-height: 1.6;
   white-space: nowrap;
 }
-.ptc-badge--warn {
-  background: var(--amber-bg, #fff3dd);
-  color: var(--amber, #a5650a);
+.ptc-bar__stats {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  color: var(--text-3, #6d7485);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  min-width: 0;
 }
-.ptc-tools {
+.ptc-bar__stats .sep {
+  opacity: 0.45;
+}
+.ptc-warn {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--amber-bg, rgba(245, 158, 11, 0.12));
+  color: var(--amber, #a5650a);
+  font-size: 12px;
+  font-weight: 600;
+}
+.ptc-chevron {
+  margin-left: auto;
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+  color: var(--text-4, #949baa);
+  transition: transform 0.18s ease;
+}
+.ptc-card--open .ptc-chevron {
+  transform: rotate(90deg);
+}
+.ptc-chevron svg {
+  display: block;
+  width: 16px;
+  height: 16px;
+}
+.ptc-body {
+  border-top: 1px solid var(--border, rgba(15, 23, 42, 0.075));
+  padding: 10px 14px 14px;
+}
+.ptc-tabs-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.ptc-tabs {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--surface-2, rgba(15, 23, 42, 0.045));
+}
+.ptc-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-2, #4a5060);
+  padding: 4px 11px;
+  font-size: 12.5px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.ptc-tab.active {
+  background: #fff;
+  color: var(--text, #111318);
+  font-weight: 600;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+}
+.ptc-tab__count {
+  font-size: 11.5px;
+  color: var(--text-4, #949baa);
+  font-variant-numeric: tabular-nums;
+}
+.ptc-copy {
+  border: 1px solid var(--border, rgba(15, 23, 42, 0.08));
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.72);
+  color: var(--text-2, #4a5060);
+  padding: 3px 10px;
+  font-size: 12px;
+  cursor: pointer;
+}
+.ptc-copy:hover {
+  color: var(--text, #111318);
+  background: #fff;
+}
+.ptc-calls {
   list-style: none;
-  margin: 10px 0 0;
+  margin: 0;
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
+  max-height: 280px;
+  overflow: auto;
 }
-.ptc-tool {
-  display: flex;
-  flex-wrap: wrap;
+.ptc-call {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: 6px 8px;
-  padding: 6px 9px;
-  border-radius: var(--r-sm, 9px);
-  background: var(--surface-2, #eff1f7);
-  min-width: 0;
+  gap: 10px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.025);
+  font-size: 12.5px;
 }
-.ptc-tool__status {
-  flex: 0 0 auto;
-  padding: 1px 6px;
+.ptc-call__dot {
+  padding: 1px 7px;
   border-radius: 999px;
-  font-size: var(--fs-xs, 12px);
-  font-weight: 500;
-}
-.ptc-tool__status--ok {
-  background: var(--mint-bg, #e2f4eb);
-  color: var(--mint, #279268);
-}
-.ptc-tool__status--failed {
-  background: var(--danger-bg, #fdebea);
-  color: var(--danger, #c0392b);
-}
-.ptc-tool__name {
-  font-family: var(--mono, "Cascadia Code", Consolas, monospace);
-  font-size: var(--fs-xs, 12px);
+  font-size: 11.5px;
   font-weight: 600;
-  color: var(--text, #1d1e22);
-  word-break: break-all;
-}
-.ptc-tool__meta {
-  color: var(--text-3, #6e7280);
-  font-size: var(--fs-xs, 12px);
-  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-.ptc-tool__args {
-  flex: 1 1 100%;
+.ptc-call__dot.ok {
+  background: var(--mint-bg, rgba(31, 157, 104, 0.11));
+  color: var(--mint, #1f9d68);
+}
+.ptc-call__dot.fail {
+  background: var(--danger-bg, rgba(209, 44, 62, 0.09));
+  color: var(--danger, #d12c3e);
+}
+.ptc-call__name {
+  font-family: var(--mono, monospace);
+  font-weight: 600;
+  color: var(--text, #111318);
+  white-space: nowrap;
+}
+.ptc-call__args {
   min-width: 0;
-  display: block;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-family: var(--mono, "Cascadia Code", Consolas, monospace);
-  font-size: var(--fs-xs, 12px);
-  color: var(--text-2, #5f6472);
+  font-family: var(--mono, monospace);
+  font-size: 12px;
+  color: var(--text-3, #6d7485);
 }
-.ptc-section {
-  margin-top: 10px;
-  border: 1px solid var(--border, #e5e7ef);
-  border-radius: var(--r-sm, 9px);
-  background: var(--surface, #ffffff);
-  overflow: hidden;
-}
-.ptc-section__summary {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+.ptc-call__meta {
+  display: inline-flex;
   gap: 8px;
-  padding: 7px 10px;
-  cursor: pointer;
-  font-size: var(--fs-sm, 13px);
-  font-weight: 500;
-  color: var(--text, #1d1e22);
-  background: var(--surface, #ffffff);
-  user-select: none;
-}
-.ptc-section[open] .ptc-section__summary {
-  border-bottom: 1px solid var(--border, #e5e7ef);
-}
-.ptc-section__hint {
-  color: var(--text-3, #6e7280);
-  font-size: var(--fs-xs, 12px);
-  font-weight: 400;
+  color: var(--text-3, #6d7485);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 .ptc-code,
 .ptc-summary {
   margin: 0;
-  padding: 10px 12px;
-  max-height: 280px;
+  padding: 14px 16px;
+  max-height: 300px;
   overflow: auto;
-  background: var(--surface-2, #eff1f7);
-  color: var(--text, #1d1e22);
-  font-family: var(--mono, "Cascadia Code", Consolas, monospace);
-  font-size: var(--fs-xs, 12px);
-  line-height: 1.55;
+  border-radius: 12px;
+  font-family: var(--mono, monospace);
+  font-size: 12.5px;
+  line-height: 1.65;
   tab-size: 2;
 }
 .ptc-code {
+  background: #111318;
+  color: #e6eaf2;
   white-space: pre;
-  overflow-x: auto;
 }
 .ptc-summary {
-  max-height: 220px;
+  background: rgba(15, 23, 42, 0.035);
+  color: var(--text, #111318);
   white-space: pre-wrap;
   word-break: break-word;
+}
+@media (max-width: 640px) {
+  .ptc-call {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 6px 8px;
+  }
+  .ptc-call__args,
+  .ptc-call__meta {
+    grid-column: 1 / -1;
+  }
 }
 </style>

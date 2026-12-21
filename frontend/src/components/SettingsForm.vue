@@ -13,7 +13,6 @@ import {
   NFormItem,
   NInput,
   NSpace,
-  NText,
 } from 'naive-ui'
 import { testLlm } from '@/api/endpoints'
 import { useSettingsStore, type LlmSettings } from '@/stores/settings'
@@ -40,6 +39,16 @@ const canTest = computed(
 onMounted(async () => {
   try {
     await settings.loadProviders()
+    const matched = settings.providers.find(
+      (item) =>
+        item.api_base === form.api_base &&
+        item.model === form.model &&
+        item.api_key === form.api_key,
+    )
+    if (matched) {
+      selectedName.value = matched.name
+      providerName.value = matched.name
+    }
   } catch (err) {
     result.value = {
       type: 'error',
@@ -90,6 +99,7 @@ async function save(): Promise<void> {
 }
 
 async function confirmRemove(name: string): Promise<void> {
+  if (!name) return
   if (!window.confirm(`删除供应商「${name}」？`)) return
 
   removing.value = name
@@ -143,57 +153,41 @@ async function test(): Promise<void> {
     :show-feedback="false"
     data-testid="settings-form"
   >
-    <n-form-item label="供应商名称">
+    <n-form-item label="名称">
       <n-input
         v-model:value="providerName"
-        placeholder="如：工作机 / 本地 Ollama"
+        placeholder="可选 · 填写后长期保存"
         data-testid="settings-provider-name"
       />
     </n-form-item>
-    <n-text depth="3" class="settings-form__hint">
-      填写名称后保存会长期保留；再次用同名保存即覆盖旧档案。
-    </n-text>
 
     <template v-if="settings.providers.length">
-      <n-form-item label="已保存的供应商">
-        <select
-          class="settings-form__select"
-          :value="selectedName"
-          data-testid="settings-provider-select"
-          @change="onProviderChange"
-        >
-          <option value="">选择已保存的供应商</option>
-          <option v-for="item in settings.providers" :key="item.name" :value="item.name">
-            {{ item.name }}
-          </option>
-        </select>
-      </n-form-item>
-      <div class="settings-form__providers" data-testid="settings-providers">
-        <div
-          v-for="item in settings.providers"
-          :key="item.name"
-          class="settings-form__provider"
-          data-testid="settings-provider-item"
-        >
-          <n-button
-            text
-            type="primary"
-            data-testid="settings-provider-apply"
-            @click="apply(item.name)"
+      <n-form-item label="已保存">
+        <div class="settings-form__saved-row">
+          <select
+            class="settings-form__select"
+            :value="selectedName"
+            data-testid="settings-provider-select"
+            @change="onProviderChange"
           >
-            {{ item.name }}
-          </n-button>
+            <option value="">选择供应商</option>
+            <option v-for="item in settings.providers" :key="item.name" :value="item.name">
+              {{ item.name }}
+            </option>
+          </select>
           <n-button
-            text
-            type="error"
-            :loading="removing === item.name"
+            size="small"
+            quaternary
+            class="settings-form__del"
+            :disabled="settings.providers.length > 1 && !selectedName"
+            :loading="removing !== ''"
             data-testid="settings-provider-delete"
-            @click="confirmRemove(item.name)"
+            @click="confirmRemove(selectedName || (settings.providers.length === 1 ? settings.providers[0].name : ''))"
           >
             删除
           </n-button>
         </div>
-      </div>
+      </n-form-item>
     </template>
 
     <n-form-item label="API 地址">
@@ -203,9 +197,6 @@ async function test(): Promise<void> {
         data-testid="settings-api-base"
       />
     </n-form-item>
-    <n-text depth="3" class="settings-form__hint">
-      OpenAI 兼容端点，填到 <code>/v1</code> 这一级即可（如本地 Ollama：http://localhost:11434/v1）。
-    </n-text>
 
     <n-form-item label="API Key">
       <n-input
@@ -217,21 +208,13 @@ async function test(): Promise<void> {
       />
     </n-form-item>
 
-    <n-form-item label="模型名">
+    <n-form-item label="模型 ID">
       <n-input
         v-model:value="form.model"
-        placeholder="如 deepseek-v4.1-flash / gpt-4o-mini"
+        placeholder="deepseek-v4.1-flash"
         data-testid="settings-model"
       />
     </n-form-item>
-    <n-text depth="3" class="settings-form__hint">
-      填服务商给的 <b>Model ID</b>（如 deepseek-v4.1-flash），不是展示名（如 “DeepSeek V4.1 Flash”）。
-    </n-text>
-
-    <n-text depth="3" class="settings-form__scope-hint">
-      这里只保存模型供应商连接。是否使用大模型由对话里的模式选择决定：选“自动”才会调用模型，选“手动”不调用。
-      命名保存后长期有效；不填名称时只更新当前会话。
-    </n-text>
 
     <n-alert
       v-if="result"
@@ -243,31 +226,26 @@ async function test(): Promise<void> {
       {{ result.text }}
     </n-alert>
 
-    <n-space justify="space-between" align="center" class="settings-form__actions">
-      <n-text depth="3" class="settings-form__hint">
-        连接信息来自前端 .env.local（默认值）；不写浏览器存储，命名保存后存到后端。
-      </n-text>
-      <n-space :size="8">
-        <n-button
-          :disabled="!canTest"
-          :loading="testing"
-          data-testid="settings-test"
-          @click="test"
-        >
-          测试连接
-        </n-button>
-        <n-button
-          type="primary"
-          :loading="saving"
-          data-testid="settings-save"
-          @click="save"
-        >
-          保存
-        </n-button>
-        <n-button quaternary data-testid="settings-close" @click="emit('close')">
-          关闭
-        </n-button>
-      </n-space>
+    <n-space justify="end" align="center" :size="8" class="settings-form__actions">
+      <n-button
+        :disabled="!canTest"
+        :loading="testing"
+        data-testid="settings-test"
+        @click="test"
+      >
+        测试
+      </n-button>
+      <n-button
+        type="primary"
+        :loading="saving"
+        data-testid="settings-save"
+        @click="save"
+      >
+        保存
+      </n-button>
+      <n-button quaternary data-testid="settings-close" @click="emit('close')">
+        关闭
+      </n-button>
     </n-space>
   </n-form>
 </template>
@@ -302,17 +280,18 @@ async function test(): Promise<void> {
   border: 1px solid var(--n-border-color, #d9d9d9);
   border-radius: 3px;
 }
-.settings-form__providers {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  margin: -4px 0 8px;
-}
-.settings-form__provider {
+.settings-form__saved-row {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  gap: 8px;
+  width: 100%;
+}
+.settings-form__del {
+  flex: 0 0 auto;
+  color: var(--text-3, #6d7485);
+}
+.settings-form__del:hover {
+  color: var(--danger, #d12c3e);
 }
 .settings-form__actions {
   margin-top: 8px;

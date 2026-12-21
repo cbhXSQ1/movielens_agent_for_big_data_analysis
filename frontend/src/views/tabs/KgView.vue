@@ -200,26 +200,25 @@ function selectVersion(kgVersion: string): void {
     <div class="doc">
       <div class="doc-head">
         <div>
-          <h2>电影知识图谱</h2>
-          <div class="panel-sub" data-testid="kg-view-sub">
+          <h2>知识图谱</h2>
+          <div v-if="selected || timeBoundaryChips.length" class="panel-sub" data-testid="kg-view-sub">
             <template v-if="selected">
-              版本 <span class="mono">{{ selected }}</span>
+              <span class="mono">{{ selected }}</span>
             </template>
-            <template v-else>尚未选择图谱版本</template>
             <span v-for="chip in timeBoundaryChips" :key="chip" class="kg-chip">{{ chip }}</span>
           </div>
         </div>
         <div class="actions">
-          <n-button size="small" data-testid="kg-view-refresh" @click="refresh">
-            刷新状态
+          <n-button size="small" quaternary data-testid="kg-view-refresh" @click="refresh">
+            刷新
           </n-button>
         </div>
       </div>
 
       <div v-if="!connection.connected" class="kg-offline" data-testid="kg-view-offline">
-        <span>未接入能力服务。连接后可查看图谱状态、结果与子图。</span>
-        <n-button size="tiny" data-testid="kg-view-open-settings" @click="ui.openSettings">
-          打开设置
+        <span>离线 · 连接服务后加载图谱数据</span>
+        <n-button size="tiny" quaternary data-testid="kg-view-open-settings" @click="ui.openSettings">
+          设置
         </n-button>
       </div>
 
@@ -262,11 +261,8 @@ function selectVersion(kgVersion: string): void {
       </div>
 
       <div v-else class="card kg-empty-results" data-testid="kg-view-empty-results">
-        <h3>暂无分析结果</h3>
-        <p class="panel-sub">
-          在对话里让它跑一次分析，例如：用协同过滤给用户 1 推荐 10 部电影；
-          或对电影节点做一次 PageRank、对电影网络做社区发现。
-        </p>
+        <h3>分析结果</h3>
+        <p class="panel-sub">暂无</p>
       </div>
 
       <KgSubgraphView
@@ -304,12 +300,15 @@ function selectVersion(kgVersion: string): void {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  margin: 0 0 10px;
-  padding: 8px 11px;
-  border-radius: 9px;
-  background: #fff3dd;
-  color: #a5650a;
-  font-size: var(--fs-sm, 12px);
+  margin: 0 0 12px;
+  padding: 9px 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.8);
+  background: rgba(255, 255, 255, 0.56);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  color: var(--text-3, #6d7485);
+  font-size: 13px;
 }
 .kg-empty-results {
   color: var(--n-text-color-3, #999);

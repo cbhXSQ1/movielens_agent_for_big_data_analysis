@@ -143,13 +143,13 @@ function onStatus(): void {
       <span v-if="isKg" class="chip conv" data-testid="topbar-conversation">
         对话名：<b>{{ conversationName }}</b>
       </span>
-      <span class="chip" data-testid="data-version-chip">
-        数据版本 {{ dataVersion || '—' }}
+      <span v-if="dataVersion" class="chip" data-testid="data-version-chip">
+        {{ dataVersion }}
       </span>
       <span
         v-if="isKg"
         class="status-chip"
-        :class="{ ok: kg.status?.ready, warn: kg.status && !kg.status.ready }"
+        :class="{ ok: kg.status?.ready, warn: kg.status && !kg.status.ready, idle: !kg.status }"
         data-testid="kg-ready-chip"
       >
         <span class="status-dot" aria-hidden="true"></span>

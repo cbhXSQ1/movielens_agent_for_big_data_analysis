@@ -7,41 +7,46 @@
    ============================================================ */
 
 :root {
-  --bg: #F6F7FB;
+  --bg: #FFFFFF;
+  --aurora: none;
   --surface: #FFFFFF;
-  --surface-2: #EFF1F7;
-  --surface-3: #E5E9F2;
-  --text: #1D1E22;
-  --text-2: #5F6472;
-  --text-3: #6E7280;
-  --text-4: #9BA0AC;
-  --border: #E5E7EF;
-  --border-strong: #D8DBE5;
-  --blue: #3D7EF2;
-  --blue-strong: #2F6FED;
-  --blue-bg: #E9F1FF;
-  --purple: #8B5CF0;
-  --purple-bg: #EFEAFD;
+  --surface-solid: #FFFFFF;
+  --surface-2: rgba(15, 23, 42, 0.04);
+  --surface-3: rgba(15, 23, 42, 0.075);
+  --glass: rgba(255, 255, 255, 0.78);
+  --glass-strong: rgba(255, 255, 255, 0.92);
+  --glass-stroke: rgba(15, 23, 42, 0.07);
+  --text: #111318;
+  --text-2: #4A5060;
+  --text-3: #6D7485;
+  --text-4: #949BAA;
+  --border: rgba(15, 23, 42, 0.075);
+  --border-strong: rgba(15, 23, 42, 0.12);
+  --blue: #0A84FF;
+  --blue-strong: #0071E3;
+  --blue-bg: rgba(10, 132, 255, 0.10);
+  --purple: #5E5CE6;
+  --purple-bg: rgba(94, 92, 230, 0.10);
   --pink: #EE7E74;
   --pink-bg: #FDEBE8;
-  --mint: #279268;
-  --mint-bg: #E2F4EB;
+  --mint: #1F9D68;
+  --mint-bg: rgba(31, 157, 104, 0.11);
   --amber: #A5650A;
-  --amber-bg: #FFF3DD;
-  --danger: #C0392B;
-  --danger-bg: #FDEBEA;
-  --grad: linear-gradient(94deg, #3D7EF2 0%, #8B5CF0 52%, #EE7E74 108%);
-  --grad-soft: linear-gradient(94deg, rgba(61, 126, 242, .13), rgba(139, 92, 240, .13), rgba(238, 126, 116, .13));
-  --r-lg: 18px;
-  --r-md: 13px;
-  --r-sm: 9px;
-  --shadow-card: 0 1px 2px rgba(29, 30, 34, .03), 0 6px 24px rgba(29, 30, 34, .05);
-  --shadow-pop: 0 4px 12px rgba(29, 30, 34, .08), 0 16px 48px rgba(29, 30, 34, .14);
-  --font: "Segoe UI Variable", "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
-  --mono: "Cascadia Code", "JetBrains Mono", Consolas, monospace;
-  --topbar-h: 60px;
-  --panel-w: 290px;
-  --right-w: 320px;
+  --amber-bg: rgba(245, 158, 11, 0.12);
+  --danger: #D12C3E;
+  --danger-bg: rgba(209, 44, 62, 0.09);
+  --grad: linear-gradient(135deg, #0A84FF 0%, #5E5CE6 100%);
+  --grad-soft: linear-gradient(135deg, rgba(10, 132, 255, .12), rgba(94, 92, 230, .12));
+  --r-lg: 20px;
+  --r-md: 14px;
+  --r-sm: 10px;
+  --shadow-card: 0 1px 2px rgba(15, 23, 42, .035), 0 8px 24px rgba(15, 23, 42, .045);
+  --shadow-pop: 0 2px 6px rgba(15, 23, 42, .04), 0 16px 44px rgba(15, 23, 42, .11);
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Segoe UI Variable", "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --mono: "SF Mono", "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+  --topbar-h: 58px;
+  --panel-w: 276px;
+  --right-w: 304px;
 }
 
 /* 页面级永不滚动：只有内部区域（左栏面板 / 中栏标签页 / 右栏）各自滚动 */
@@ -118,11 +123,12 @@ a:hover {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 18px;
-  padding: 0 24px;
-  background: rgba(255, 255, 255, .88);
+  gap: 16px;
+  padding: 0 22px;
+  background: rgba(255, 255, 255, .82);
   border-bottom: 1px solid var(--border);
-  backdrop-filter: blur(14px);
+  backdrop-filter: blur(24px) saturate(160%);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
   position: relative;
   z-index: 20;
 }
@@ -162,6 +168,10 @@ a:hover {
 .status-chip.warn {
   background: var(--amber-bg);
   color: var(--amber);
+}
+.status-chip.idle {
+  background: var(--surface-2);
+  color: var(--text-3);
 }
 .status-chip.ok {
   background: var(--mint-bg);
@@ -273,14 +283,14 @@ a:hover {
   flex-direction: column;
   width: calc(64px + var(--panel-w));
   flex: 0 0 auto;
-  background: var(--surface);
+  background: #FAFAFC;
   border-right: 1px solid var(--border);
   min-width: 0;
-  transition: width 0.18s ease;
+  transition: width 0.2s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .rail-brand {
-  height: 60px;
-  flex: 0 0 60px;
+  height: var(--topbar-h);
+  flex: 0 0 var(--topbar-h);
   display: flex;
   align-items: center;
   gap: 10px;
@@ -332,18 +342,18 @@ a:hover {
   display: none;
 }
 .brand-mark {
-  width: 38px;
-  height: 38px;
-  border-radius: 12px;
-  flex: 0 0 38px;
-  background: var(--grad);
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  flex: 0 0 36px;
+  background: linear-gradient(125deg, #3D7EF2 0%, #8B5CF0 52%, #EE7E74 108%);
   color: #fff;
   display: grid;
   place-items: center;
-  font-size: var(--fs-md);
-  font-weight: 800;
-  letter-spacing: 0.5px;
-  box-shadow: 0 4px 14px rgba(139, 92, 240, .35);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .32) inset, 0 6px 16px rgba(139, 92, 240, .30);
 }
 .brand-toggle {
   border: 0;
@@ -435,38 +445,49 @@ a:hover {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  background: var(--bg);
+  background: transparent;
 }
 
-/* ---------------- 右栏 ---------------- */
+/* ---------------- 右栏（Apple 液态玻璃浮层） ---------------- */
 .rightrail {
+  position: fixed;
+  right: 12px;
+  top: 12px;
+  bottom: 12px;
   width: var(--right-w);
   flex: 0 0 auto;
-  background: var(--surface);
-  border-left: 1px solid var(--border);
+  background: rgba(255, 255, 255, .74);
+  border: 1px solid rgba(255, 255, 255, .82);
+  border-radius: 22px;
+  box-shadow: var(--shadow-pop);
+  backdrop-filter: blur(34px) saturate(190%);
+  -webkit-backdrop-filter: blur(34px) saturate(190%);
   overflow: auto;
-  transition: width 0.2s ease;
+  z-index: 40;
+  transform: translateX(0);
+  opacity: 1;
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
   scrollbar-gutter: stable;
 }
 .app-shell.right-collapsed .rightrail {
-  width: 0;
-  border-left: 0;
-  overflow: hidden;
+  transform: translateX(calc(100% + 28px));
+  opacity: 0;
+  pointer-events: none;
 }
 .app-shell.right-collapsed .rightrail > * {
   visibility: hidden;
 }
 .right-head {
-  height: 60px;
+  height: 56px;
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 0 14px;
+  padding: 0 16px;
   border-bottom: 1px solid var(--border);
   position: sticky;
   top: 0;
-  background: rgba(255, 255, 255, .94);
-  backdrop-filter: blur(8px);
+  background: rgba(255, 255, 255, .58);
+  backdrop-filter: blur(16px);
   z-index: 2;
 }
 .right-head b {
@@ -625,16 +646,20 @@ a:hover {
 }
 .rp-grid button {
   border: 1px solid var(--border);
-  background: var(--surface);
+  background: rgba(255, 255, 255, .64);
   color: var(--text-2);
-  border-radius: 9px;
-  padding: 7px 6px;
+  border-radius: 11px;
+  padding: 8px 8px;
   font-size: var(--fs-xs);
+  transition: all 0.16s ease;
 }
 .rp-grid button:hover {
-  border-color: var(--purple);
+  border-color: rgba(94, 92, 230, .35);
   color: var(--purple);
-  background: var(--purple-bg);
+  background: rgba(255, 255, 255, .92);
+}
+.rp-grid button:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
 }
 .rp-grid button:disabled {
   opacity: 0.5;
@@ -1115,50 +1140,46 @@ a:hover {
 
 /* ---------------- 中栏标签 ---------------- */
 .tabs {
-  height: 52px;
-  flex: 0 0 52px;
+  height: 46px;
+  flex: 0 0 46px;
   display: flex;
-  align-items: flex-end;
-  gap: 2px;
-  padding: 0 14px;
-  background: var(--surface);
+  align-items: center;
+  gap: 4px;
+  padding: 0 20px;
+  background: rgba(255, 255, 255, .88);
   border-bottom: 1px solid var(--border);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
   overflow-x: auto;
 }
 .tab {
-  height: 39px;
-  border: 0;
+  height: 32px;
+  border: 1px solid transparent;
   background: transparent;
   color: var(--text-3);
-  padding: 0 11px;
-  border-radius: 10px 10px 0 0;
-  font-size: var(--fs-sm);
+  padding: 0 12px;
+  border-radius: 999px;
+  font-size: 13.5px;
   display: inline-flex;
   align-items: center;
   gap: 6px;
   white-space: nowrap;
-  border-bottom: 2px solid transparent;
   position: relative;
+  transition: all 0.16s ease;
 }
 .tab:hover {
   color: var(--text);
-  background: var(--surface-2);
+  background: rgba(255, 255, 255, .58);
 }
 .tab.active {
-  color: var(--purple);
-  font-weight: 700;
-  border-bottom-color: transparent;
-  background: transparent;
+  color: var(--text);
+  font-weight: 600;
+  background: rgba(255, 255, 255, .86);
+  border-color: rgba(255, 255, 255, .95);
+  box-shadow: 0 1px 4px rgba(15, 23, 42, .07);
 }
 .tab.active::after {
-  content: "";
-  position: absolute;
-  left: 8px;
-  right: 8px;
-  bottom: 0;
-  height: 2px;
-  border-radius: 2px;
-  background: var(--grad);
+  display: none;
 }
 .tab .close {
   width: 15px;
@@ -1495,37 +1516,43 @@ a:hover {
   background: var(--purple-bg);
 }
 
-/* 输入区：按 demo3 的结构 —— 模式/档位在卡片外，卡片内只有输入 + 发送 */
+/* 输入区：Apple 液态玻璃悬浮栏 */
 .composer-wrap {
   flex: 0 0 auto;
-  padding: 8px 28px 20px;
-  background: linear-gradient(transparent, var(--bg) 30%);
+  padding: 8px 28px 22px;
+  background: transparent;
 }
 .composer-tools {
   max-width: 720px;
   margin: 0 auto 10px;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 8px 10px;
 }
 .composer-tools .seg {
   margin: 0;
   padding: 3px;
-  border-radius: 11px;
+  border-radius: 999px;
+  min-width: 0;
+  max-width: 100%;
+  background: rgba(15, 23, 42, .04);
+  border: 1px solid rgba(15, 23, 42, .05);
 }
 .composer-tools .seg button {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 6px 12px;
-  font-size: var(--fs-sm);
-  border-radius: 8px;
+  gap: 5px;
+  padding: 5px 13px;
+  font-size: 13.5px;
+  border-radius: 999px;
+  transition: all 0.16s ease;
 }
 .composer-tools .seg button.active {
-  background: var(--surface);
+  background: rgba(255, 255, 255, .94);
   color: var(--text);
   font-weight: 600;
-  box-shadow: 0 1px 4px rgba(29, 30, 34, .1);
+  box-shadow: 0 1px 4px rgba(15, 23, 42, .10);
 }
 .seg .mini {
   width: 12px;
@@ -1538,14 +1565,17 @@ a:hover {
 .think-pill {
   display: flex;
   align-items: center;
+  flex: 0 0 auto;
   gap: 7px;
   border: 1px solid var(--border);
-  border-radius: 11px;
-  background: var(--surface);
-  padding: 6px 13px;
-  font-size: var(--fs-sm);
+  border-radius: 999px;
+  background: #FFFFFF;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, .04);
+  padding: 6px 14px;
+  font-size: 13.5px;
   color: var(--text-2);
-  transition: 0.15s;
+  white-space: nowrap;
+  transition: all 0.16s ease;
 }
 .think-pill:hover {
   border-color: var(--purple);
@@ -1582,19 +1612,30 @@ a:hover {
 }
 .think-pop {
   position: absolute;
-  top: calc(100% + 7px);
-  left: 0;
-  width: 260px;
+  bottom: calc(100% + 9px);
+  right: 0;
+  width: 248px;
+  max-width: calc(100vw - 32px);
   z-index: 40;
-  background: var(--surface);
+  background: rgba(255, 255, 255, .92);
   border: 1px solid var(--border);
-  border-radius: var(--r-md);
+  border-radius: 18px;
   box-shadow: var(--shadow-pop);
-  padding: 8px;
+  backdrop-filter: blur(28px) saturate(180%);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+  padding: 14px 14px 12px;
   display: none;
 }
 .think-pop.show {
   display: block;
+}
+.think-pop.think-pop--down {
+  top: calc(100% + 7px);
+  bottom: auto;
+}
+.think-pop.think-pop--left {
+  left: 0;
+  right: auto;
 }
 .think-pop .opt {
   display: flex;
@@ -1636,23 +1677,26 @@ a:hover {
 .composer {
   max-width: 720px;
   margin: 0 auto;
-  background: var(--surface);
+  background: #FFFFFF;
   border: 1px solid var(--border-strong);
-  border-radius: 20px;
-  box-shadow: var(--shadow-card);
+  border-radius: 24px;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, .035), 0 10px 30px rgba(15, 23, 42, .06);
   display: flex;
   align-items: flex-end;
   gap: 12px;
-  padding: 12px 12px 12px 20px;
-  transition: border-color 0.15s, box-shadow 0.15s;
+  padding: 12px 12px 12px 22px;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
 }
 .composer:focus-within {
-  border-color: var(--purple);
-  box-shadow: var(--shadow-card), 0 0 0 4px rgba(139, 92, 240, .1);
+  background: rgba(255, 255, 255, .88);
+  border-color: rgba(10, 132, 255, .38);
+  box-shadow: var(--shadow-pop), 0 0 0 4px rgba(10, 132, 255, .10);
 }
 .composer .llm-composer {
   flex: 1 1 auto;
   min-width: 0;
+  display: flex;
+  align-items: center;
 }
 .composer .offline-form.show {
   flex: 1 1 auto;
@@ -1660,16 +1704,18 @@ a:hover {
 }
 .composer textarea {
   width: 100%;
-  height: 24px;
-  min-height: 24px;
+  height: 38px;
+  min-height: 38px;
   max-height: 130px;
   border: 0;
   outline: 0;
   resize: none;
+  overflow-y: hidden;
   background: transparent;
   font-size: var(--fs-lg);
-  line-height: 1.6;
-  padding: 0;
+  line-height: 1.55;
+  padding: 5px 0;
+  box-sizing: border-box;
 }
 .send {
   flex: 0 0 auto;
@@ -1763,12 +1809,20 @@ a:hover {
   gap: 7px;
 }
 .card {
-  background: var(--surface);
+  background: #FFFFFF;
   border: 1px solid var(--border);
-  border-radius: var(--r-lg);
-  padding: 17px 19px;
+  border-radius: 20px;
+  padding: 19px 21px;
   box-shadow: var(--shadow-card);
-  margin-bottom: 12px;
+  margin-bottom: 14px;
+}
+.settings-modal.n-card {
+  border-radius: 22px;
+  background: rgba(255, 255, 255, .86);
+  border: 1px solid rgba(255, 255, 255, .92);
+  box-shadow: var(--shadow-pop);
+  backdrop-filter: blur(34px) saturate(190%);
+  -webkit-backdrop-filter: blur(34px) saturate(190%);
 }
 .card h3 {
   margin: 0 0 9px;
@@ -2193,28 +2247,30 @@ pre.json {
 @media (max-width: 1360px) {
   .rightrail {
     position: fixed;
-    right: 0;
-    top: 0;
-    bottom: 0;
+    right: 10px;
+    top: 10px;
+    bottom: 10px;
     width: var(--right-w);
-    transform: translateX(105%);
-    transition: transform 0.2s ease;
+    transform: translateX(calc(100% + 24px));
+    transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
     z-index: 40;
     box-shadow: var(--shadow-pop);
-    border-left: 1px solid var(--border);
+    border: 1px solid rgba(255, 255, 255, .82);
   }
   .rightrail > * {
     visibility: visible;
   }
   .app-shell.right-open .rightrail {
     transform: none;
+    opacity: 1;
+    pointer-events: auto;
   }
   .app-shell.right-open .right-backdrop {
     display: block;
   }
   .app-shell.right-collapsed .rightrail {
     width: var(--right-w);
-    border-left: 1px solid var(--border);
+    border: 1px solid rgba(255, 255, 255, .82);
     overflow: auto;
   }
   .app-shell.right-collapsed .rightrail > * {
@@ -2230,6 +2286,16 @@ pre.json {
   }
   .app-shell.right-open .right-edge {
     display: none;
+  }
+  .app-shell:not(.right-open) .main {
+    padding-right: 24px;
+    box-sizing: border-box;
+  }
+}
+@media (max-width: 680px) {
+  .think-pop {
+    left: 0;
+    right: auto;
   }
 }
 @media (max-width: 1100px) {

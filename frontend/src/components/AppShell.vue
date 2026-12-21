@@ -20,6 +20,7 @@ import { provideResultTabNav } from '@/composables/useResultTabNav'
 import { provideTreeWindowOpen } from '@/composables/useTreeWindowOpen'
 import { useConnectionStore } from '@/stores/connection'
 import { useConversationsStore } from '@/stores/conversations'
+import { useSettingsStore } from '@/stores/settings'
 import { useTasksStore } from '@/stores/tasks'
 import { useUiStore } from '@/stores/ui'
 import {
@@ -41,6 +42,7 @@ const PANEL_VIEWS: Record<PanelKey, Component> = {
 const PANELS: PanelKey[] = ['list', 'tree', 'resources', 'progress']
 
 const conversations = useConversationsStore()
+const settings = useSettingsStore()
 const tasks = useTasksStore()
 const connection = useConnectionStore()
 const ui = useUiStore()
@@ -97,7 +99,8 @@ function readOpenTabs(): ResultTabKey[] {
 }
 
 function readRightCollapsed(): boolean {
-  return readStorage(SHELL_STORAGE_KEYS.rightCollapsed) === '1'
+  const raw = readStorage(SHELL_STORAGE_KEYS.rightCollapsed)
+  return raw === null ? true : raw === '1'
 }
 
 const activePanel = ref<PanelKey>(readPanel())
@@ -118,8 +121,12 @@ const openTabs = ref<Set<ResultTabKey>>(new Set(readOpenTabs()))
 const rightCollapsed = ref(readRightCollapsed())
 const rightOpen = ref(false)
 const isNarrow = useNarrowScreen()
+const isCompactRight = ref(typeof window !== 'undefined' && window.innerWidth <= 1360)
+const isNarrowRight = computed(() => isNarrow.value || isCompactRight.value)
 
-const isNarrowRight = computed(() => isNarrow.value || window.innerWidth <= 1360)
+function onWindowResize(): void {
+  isCompactRight.value = window.innerWidth <= 1360
+}
 
 /** 中栏标签列表：基础「对话」始终在；可关闭标签按 openTabs 决定可见。 */
 const visibleTabs = computed<ResultTabKey[]>(() => {
@@ -229,6 +236,8 @@ function onStatusClick(): void {
 }
 
 onMounted(async () => {
+  window.addEventListener('resize', onWindowResize)
+  void settings.autoLoadProvider()
   await conversations.load()
   conversations.restoreCurrent()
   if (activeTab.value !== 'chat' && !openTabs.value.has(activeTab.value)) {
@@ -262,6 +271,7 @@ watch(
 )
 
 onUnmounted(() => {
+  window.removeEventListener('resize', onWindowResize)
   tasks.stopPolling()
 })
 </script>
@@ -340,7 +350,8 @@ onUnmounted(() => {
   inset: 0;
   display: flex;
   overflow: hidden;
-  background: var(--bg);
+  background-color: var(--bg);
+  background-image: var(--aurora);
 }
 .main {
   flex: 1 1 auto;
@@ -350,7 +361,9 @@ onUnmounted(() => {
 .right-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(29, 30, 34, 0.28);
+  background: rgba(15, 23, 42, 0.14);
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
   z-index: 35;
   display: none;
 }

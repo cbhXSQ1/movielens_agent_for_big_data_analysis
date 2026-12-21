@@ -100,6 +100,18 @@ export const useSettingsStore = defineStore('settings', () => {
     await loadProviders()
   }
 
+  /** 启动时若尚未配齐，尝试从后端加载并应用第一条已保存档案（离线或无档案时静默跳过）。 */
+  async function autoLoadProvider(): Promise<boolean> {
+    if (hasOverride.value) return true
+    try {
+      const list = await loadProviders()
+      if (hasOverride.value || list.length === 0) return hasOverride.value
+      return applyProvider(list[0].name)
+    } catch {
+      return false
+    }
+  }
+
   function save(): void {
     llm.value = normalize(llm.value)
   }
@@ -138,5 +150,6 @@ export const useSettingsStore = defineStore('settings', () => {
     saveProvider,
     applyProvider,
     removeProvider,
+    autoLoadProvider,
   }
 })

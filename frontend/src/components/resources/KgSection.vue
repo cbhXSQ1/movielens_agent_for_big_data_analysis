@@ -77,9 +77,9 @@ function formatSize(size: unknown): string {
 <template>
   <section class="resource-section" data-testid="resources-segment-kg">
     <div v-if="!connection.connected" class="kg-offline" data-testid="kg-section-offline">
-      <span>未接入能力服务。连接后可查看图谱版本与构图进度。</span>
+      <span>离线 · 连接后加载图谱</span>
       <button type="button" class="kg-offline__btn" data-testid="kg-section-open-settings" @click="ui.openSettings">
-        打开设置
+        设置
       </button>
     </div>
 
@@ -160,23 +160,29 @@ function formatSize(size: unknown): string {
 }
 .kg-offline {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 7px;
-  padding: 8px 10px;
-  border-radius: 8px;
-  background: #fff3dd;
-  color: #a5650a;
-  font-size: var(--fs-sm, 12px);
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border, rgba(15, 23, 42, 0.075));
+  background: rgba(255, 255, 255, 0.56);
+  color: var(--text-3, #6d7485);
+  font-size: 12.5px;
 }
 .kg-offline__btn {
-  padding: 3px 8px;
-  border: 1px solid #ecd3a5;
-  border-radius: 7px;
+  padding: 3px 9px;
+  border: 1px solid var(--border, rgba(15, 23, 42, 0.09));
+  border-radius: 999px;
   background: #fff;
-  color: #a5650a;
-  font-size: var(--fs-xs, 11px);
+  color: var(--text-2, #4a5060);
+  font-size: 12px;
+  white-space: nowrap;
   cursor: pointer;
+}
+.kg-offline__btn:hover {
+  color: var(--blue, #0a84ff);
+  border-color: rgba(10, 132, 255, 0.35);
 }
 .resource-note--title {
   color: var(--n-text-color-3, #999);
