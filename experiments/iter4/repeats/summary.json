@@ -5,104 +5,117 @@
       "task_id": "2.1",
       "mode": "standard",
       "ok": true,
-      "prompt_tokens": 5289,
-      "completion_tokens": 1035,
-      "total_tokens": 6324,
+      "prompt_tokens": 5274,
+      "completion_tokens": 876,
+      "total_tokens": 6150,
       "model_requests": 2,
       "tool_calls": 1,
       "expected_tool_calls": 1,
-      "elapsed_sec": 11.915
+      "elapsed_sec": 5.989
     },
     {
       "task": "reduce_single",
       "task_id": "2.1",
       "mode": "standard",
       "ok": true,
-      "prompt_tokens": 5272,
-      "completion_tokens": 648,
-      "total_tokens": 5920,
+      "prompt_tokens": 5280,
+      "completion_tokens": 754,
+      "total_tokens": 6034,
       "model_requests": 2,
       "tool_calls": 1,
       "expected_tool_calls": 1,
-      "elapsed_sec": 9.989
+      "elapsed_sec": 5.79
     },
     {
       "task": "reduce_single",
       "task_id": "2.1",
       "mode": "ptc",
       "ok": true,
-      "prompt_tokens": 2449,
-      "completion_tokens": 1788,
-      "total_tokens": 4237,
-      "model_requests": 3,
+      "prompt_tokens": 1469,
+      "completion_tokens": 346,
+      "total_tokens": 1815,
+      "model_requests": 2,
       "tool_calls": 1,
       "expected_tool_calls": 1,
-      "elapsed_sec": 24.434
+      "elapsed_sec": 6.913
     },
     {
       "task": "reduce_single",
       "task_id": "2.1",
       "mode": "ptc",
       "ok": true,
-      "prompt_tokens": 2056,
-      "completion_tokens": 1188,
-      "total_tokens": 3244,
+      "prompt_tokens": 1470,
+      "completion_tokens": 1004,
+      "total_tokens": 2474,
       "model_requests": 2,
       "tool_calls": 1,
       "expected_tool_calls": 1,
-      "elapsed_sec": 14.511
+      "elapsed_sec": 9.879
     },
     {
       "task": "reduce_batch",
       "task_id": "2.2",
       "mode": "standard",
       "ok": true,
-      "prompt_tokens": 41226,
-      "completion_tokens": 3817,
-      "total_tokens": 45043,
+      "prompt_tokens": 41218,
+      "completion_tokens": 3201,
+      "total_tokens": 44419,
       "model_requests": 2,
       "tool_calls": 10,
       "expected_tool_calls": 10,
-      "elapsed_sec": 45.602
+      "elapsed_sec": 31.609
     },
     {
       "task": "reduce_batch",
       "task_id": "2.2",
       "mode": "standard",
       "ok": true,
-      "prompt_tokens": 41199,
-      "completion_tokens": 3348,
-      "total_tokens": 44547,
+      "prompt_tokens": 41192,
+      "completion_tokens": 2729,
+      "total_tokens": 43921,
       "model_requests": 2,
       "tool_calls": 10,
       "expected_tool_calls": 10,
-      "elapsed_sec": 45.651
+      "elapsed_sec": 29.424
     },
     {
       "task": "reduce_batch",
       "task_id": "2.2",
       "mode": "ptc",
       "ok": true,
-      "prompt_tokens": 4352,
-      "completion_tokens": 3514,
-      "total_tokens": 7866,
+      "prompt_tokens": 4630,
+      "completion_tokens": 4746,
+      "total_tokens": 9376,
       "model_requests": 3,
       "tool_calls": 10,
       "expected_tool_calls": 10,
-      "elapsed_sec": 74.547
+      "elapsed_sec": 65.84
     },
     {
       "task": "reduce_batch",
       "task_id": "2.2",
       "mode": "ptc",
       "ok": true,
-      "prompt_tokens": 4519,
-      "completion_tokens": 3943,
-      "total_tokens": 8462,
-      "model_requests": 3,
+      "prompt_tokens": 3458,
+      "completion_tokens": 3474,
+      "total_tokens": 6932,
+      "model_requests": 2,
       "tool_calls": 10,
       "expected_tool_calls": 10,
-      "elapsed_sec": 87.253
+      "elapsed_sec": 37.844
+    },
+    {
+      "task": "cluster_single",
+      "task_id": "3.1",
+      "mode": "standard",
+      "ok": true,
+      "prompt_tokens": 3141,
+      "completion_tokens": 727,
+      "total_tokens": 3868,
+      "model_requests": 2,
+      "tool_calls": 1,
+      "expected_tool_calls": 1,
+      "elapsed_sec": 5.485
     },
     {
       "task": "cluster_single",
@@ -110,136 +123,123 @@
       "mode": "standard",
       "ok": true,
       "prompt_tokens": 3138,
-      "completion_tokens": 944,
-      "total_tokens": 4082,
+      "completion_tokens": 967,
+      "total_tokens": 4105,
       "model_requests": 2,
       "tool_calls": 1,
       "expected_tool_calls": 1,
-      "elapsed_sec": 10.775
-    },
-    {
-      "task": "cluster_single",
-      "task_id": "3.1",
-      "mode": "standard",
-      "ok": true,
-      "prompt_tokens": 3130,
-      "completion_tokens": 637,
-      "total_tokens": 3767,
-      "model_requests": 2,
-      "tool_calls": 1,
-      "expected_tool_calls": 1,
-      "elapsed_sec": 9.534
+      "elapsed_sec": 6.843
     },
     {
       "task": "cluster_single",
       "task_id": "3.1",
       "mode": "ptc",
       "ok": true,
-      "prompt_tokens": 2337,
-      "completion_tokens": 1844,
-      "total_tokens": 4181,
+      "prompt_tokens": 2675,
+      "completion_tokens": 2430,
+      "total_tokens": 5105,
       "model_requests": 3,
       "tool_calls": 1,
       "expected_tool_calls": 1,
-      "elapsed_sec": 27.396
+      "elapsed_sec": 19.326
     },
     {
       "task": "cluster_single",
       "task_id": "3.1",
       "mode": "ptc",
       "ok": true,
-      "prompt_tokens": 2802,
-      "completion_tokens": 4660,
-      "total_tokens": 7462,
+      "prompt_tokens": 2695,
+      "completion_tokens": 3909,
+      "total_tokens": 6604,
       "model_requests": 3,
       "tool_calls": 1,
       "expected_tool_calls": 1,
-      "elapsed_sec": 44.174
+      "elapsed_sec": 24.253
     },
     {
       "task": "cluster_batch",
       "task_id": "3.2",
       "mode": "standard",
       "ok": true,
-      "prompt_tokens": 19881,
-      "completion_tokens": 2714,
-      "total_tokens": 22595,
+      "prompt_tokens": 19982,
+      "completion_tokens": 2862,
+      "total_tokens": 22844,
       "model_requests": 2,
       "tool_calls": 10,
       "expected_tool_calls": 10,
-      "elapsed_sec": 42.958
+      "elapsed_sec": 38.077
     },
     {
       "task": "cluster_batch",
       "task_id": "3.2",
       "mode": "standard",
       "ok": true,
-      "prompt_tokens": 19910,
-      "completion_tokens": 3438,
-      "total_tokens": 23348,
+      "prompt_tokens": 19909,
+      "completion_tokens": 3091,
+      "total_tokens": 23000,
       "model_requests": 2,
       "tool_calls": 10,
       "expected_tool_calls": 10,
-      "elapsed_sec": 46.739
+      "elapsed_sec": 39.107
     },
     {
       "task": "cluster_batch",
       "task_id": "3.2",
       "mode": "ptc",
       "ok": true,
-      "prompt_tokens": 4761,
-      "completion_tokens": 3437,
-      "total_tokens": 8198,
+      "prompt_tokens": 5209,
+      "completion_tokens": 3944,
+      "total_tokens": 9153,
       "model_requests": 3,
       "tool_calls": 10,
       "expected_tool_calls": 10,
-      "elapsed_sec": 107.854
+      "elapsed_sec": 74.442
     },
     {
       "task": "cluster_batch",
       "task_id": "3.2",
       "mode": "ptc",
       "ok": true,
-      "prompt_tokens": 4143,
-      "completion_tokens": 3430,
-      "total_tokens": 7573,
+      "prompt_tokens": 5177,
+      "completion_tokens": 4553,
+      "total_tokens": 9730,
       "model_requests": 3,
       "tool_calls": 10,
       "expected_tool_calls": 10,
-      "elapsed_sec": 103.943
+      "elapsed_sec": 83.085
     }
   ],
   "savings": [
     {
       "task": "reduce_single",
-      "standard_total": 5920,
-      "ptc_total": 3244,
-      "saved": 2676,
-      "saving_ratio": 0.452
+      "standard_total": 6034,
+      "ptc_total": 2474,
+      "saved": 3560,
+      "saving_ratio": 0.59
     },
     {
       "task": "reduce_batch",
-      "standard_total": 44547,
-      "ptc_total": 8462,
-      "saved": 36085,
-      "saving_ratio": 0.81
+      "standard_total": 43921,
+      "ptc_total": 6932,
+      "saved": 36989,
+      "saving_ratio": 0.8422
     },
     {
       "task": "cluster_single",
-      "standard_total": 3767,
-      "ptc_total": 7462,
-      "saved": -3695,
-      "saving_ratio": -0.9809
+      "standard_total": 4105,
+      "ptc_total": 6604,
+      "saved": -2499,
+      "saving_ratio": -0.6088
     },
     {
       "task": "cluster_batch",
-      "standard_total": 23348,
-      "ptc_total": 7573,
-      "saved": 15775,
-      "saving_ratio": 0.6756
+      "standard_total": 23000,
+      "ptc_total": 9730,
+      "saved": 13270,
+      "saving_ratio": 0.577
     }
   ],
   "dry_run": false,
-  "model": "deepseek-v4.1-flash",
-  "elapsed_sec": 707.317
+  "model": "deepseek-flash",
+  "elapsed_sec": 483.906
 }

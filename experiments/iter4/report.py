@@ -14,12 +14,14 @@
   experiments/iter4/report/report.pdf
 """
 
+import datetime
 import json
 import os
 import shutil
 import statistics
 import subprocess
 import sys
+import time
 
 import matplotlib
 matplotlib.use("Agg")
@@ -44,6 +46,187 @@ MODE_LABELS = {"standard": "标准模式", "ptc": "PTC 模式"}
 MODE_COLORS = {"standard": "#4C78A8", "ptc": "#F58518"}
 
 MEMBERS = "谢苏秦（第 4 节）、李丞渊（第 5 节）、卢忠源（第 6 节）"
+
+
+def _model_note(model):
+    """报告里模型调用方式的如实描述（随配置变化）。"""
+    if model == "deepseek-flash":
+        return "DeepSeek 官方 API，展示名 DeepSeek V4.1 Flash 1214"
+    if model == "deepseek-v4.1-flash":
+        return "通过 opencode-go 网关调用"
+    return "通过 OpenAI 兼容接口调用"
+
+
+def _num_text(value, digits):
+    if value is None:
+        return "—"
+    try:
+        return ("%." + str(int(digits)) + "f") % float(value)
+    except (TypeError, ValueError):
+        return str(value)
+
+
+def _counts_text(counts):
+    counts = counts or {}
+    return "%s / %s / %s" % (counts.get("fit", "—"), counts.get("valid", "—"),
+                             counts.get("test", "—"))
+
+
+def _row_counts_text(row):
+    """兼容两种摘要形状：counts{fit,valid,test} 或扁平的 fit/valid/test。"""
+    row = row or {}
+    counts = row.get("counts")
+    if isinstance(counts, dict) and any(k in counts for k in ("fit", "valid", "test")):
+        return _counts_text(counts)
+    return "%s / %s / %s" % (row.get("fit", "—"), row.get("valid", "—"),
+                             row.get("test", "—"))
+
+
+def _genre_tables(records):
+    """附录 D/E：批量任务的十类逐类型结果表（来源：主表 PTC 记录的 summary.rows）。"""
+    reduce_rec = next((r for r in records
+                       if r.get("task") == "reduce_batch" and r.get("mode") == "ptc"),
+                      None)
+    cluster_rec = next((r for r in records
+                        if r.get("task") == "cluster_batch" and r.get("mode") == "ptc"),
+                       None)
+
+    def _rows(rec):
+        summary = (rec or {}).get("summary")
+        if isinstance(summary, dict) and isinstance(summary.get("rows"), list):
+            return [row for row in summary["rows"] if isinstance(row, dict)]
+        return []
+
+    md_parts = []
+    tex_parts = []
+    reduce_rows = _rows(reduce_rec)
+    cluster_rows = _rows(cluster_rec)
+
+    if reduce_rows:
+        md_parts += [
+            "## 附录 D：降维批量逐类型结果（任务 2.2）",
+            "",
+            "| 类型 | 拟合 / 验证 / 测试 | 推荐维数 | 压缩比例 | 测试保留率 | 重构 RMSE | 验收 | 回退候选数 | 抽查人数 | 最差用户（保留数） |",
+            "|---|---|---:|---:|---:|---:|---|---:|---:|---|",
+        ]
+        for r in reduce_rows:
+            md_parts.append("| %s | %s | %s | %s | %s | %s | %s | %s | %s | %s |" % (
+                r.get("genre", ""), _row_counts_text(r),
+                r.get("selected_dim", "—"),
+                _num_text(r.get("compression_ratio"), 4),
+                _num_text(r.get("test_retention"), 6),
+                _num_text(r.get("test_rmse"), 6),
+                r.get("status", "—"),
+                r.get("fallback_candidates", "—"),
+                r.get("sample_count", "—"),
+                "%s（%s）" % (r.get("worst_user_id", "—"),
+                              r.get("worst_retained", "—"))))
+        md_parts += ["",
+                     "注：数据取自主表 PTC 记录 `reduce_batch__ptc.json` 的 `summary.rows`；"
+                     "counts 为当前类型高分次数 ≥5 筛选后的拟合/验证/测试人数；"
+                     "标准模式同口径结果已逐字段核对一致。", ""]
+
+        tex_lines = [
+            r"\newpage",
+            r"\section{降维批量逐类型结果（任务 2.2）}",
+            r"\begin{table}[H]",
+            r"\centering",
+            r"\caption{降维批量十类逐类型结果（任务 2.2；主表 PTC 记录）}",
+            r"\label{tab:genre-reduce}",
+            r"\footnotesize",
+            r"\setlength{\tabcolsep}{3pt}",
+            r"\resizebox{\textwidth}{!}{%",
+            r"\begin{tabular}{lrrrrrrrrr}",
+            r"\toprule",
+            r"类型 & 拟合/验证/测试 & 推荐维数 & 压缩比例 & 测试保留率 & 重构 RMSE & 验收 & 回退候选数 & 抽查人数 & 最差用户（保留数） \\",
+            r"\midrule",
+        ]
+        for r in reduce_rows:
+            tex_lines.append("%s & %s & %s & %s & %s & %s & %s & %s & %s & %s \\\\" % (
+                _tex_escape(str(r.get("genre", ""))),
+                _row_counts_text(r),
+                r.get("selected_dim", "—"),
+                _num_text(r.get("compression_ratio"), 4),
+                _num_text(r.get("test_retention"), 6),
+                _num_text(r.get("test_rmse"), 6),
+                _tex_escape(str(r.get("status", "—"))),
+                r.get("fallback_candidates", "—"),
+                r.get("sample_count", "—"),
+                "%s（%s）" % (r.get("worst_user_id", "—"),
+                              r.get("worst_retained", "—"))))
+        tex_lines += [
+            r"\bottomrule",
+            r"\end{tabular}%",
+            r"}",
+            r"\end{table}",
+            r"\noindent\footnotesize 注：counts 为当前类型高分次数 $\ge$5 筛选后的拟合/验证/测试人数；"
+            r"标准模式同口径结果已逐字段核对一致。",
+            "",
+        ]
+        tex_parts.append("\n".join(tex_lines))
+
+    if cluster_rows:
+        md_parts += [
+            "## 附录 E：聚类批量逐类型结果（任务 3.2）",
+            "",
+            "| 类型 | 拟合 / 验证 / 测试 | 选定 K | 验证轮廓系数 | 测试轮廓系数 | 平均平方簇心距离 | 需核查人数 | 抽查人数 | 最差抽查用户（轮廓系数） |",
+            "|---|---|---:|---:|---:|---:|---:|---:|---|",
+        ]
+        for r in cluster_rows:
+            md_parts.append("| %s | %s | %s | %s | %s | %s | %s | %s | %s |" % (
+                r.get("genre", ""), _row_counts_text(r),
+                r.get("selected_k", "—"),
+                _num_text(r.get("validation_silhouette"), 6),
+                _num_text(r.get("test_silhouette"), 6),
+                _num_text(r.get("mean_squared_centroid_distance"), 6),
+                r.get("need_check_count", "—"),
+                r.get("sample_count", "—"),
+                "%s（%s）" % (r.get("worst_user_id", "—"),
+                              _num_text(r.get("worst_silhouette"), 6))))
+        md_parts += ["",
+                     "注：数据取自主表 PTC 记录 `cluster_batch__ptc.json` 的 `summary.rows`；"
+                     "counts 为当前类型高分次数 ≥5 筛选后的拟合/验证/测试人数；"
+                     "标准模式同口径结果已逐字段核对一致。", ""]
+
+        tex_lines = [
+            r"\newpage",
+            r"\section{聚类批量逐类型结果（任务 3.2）}",
+            r"\begin{table}[H]",
+            r"\centering",
+            r"\caption{聚类批量十类逐类型结果（任务 3.2；主表 PTC 记录）}",
+            r"\label{tab:genre-cluster}",
+            r"\footnotesize",
+            r"\setlength{\tabcolsep}{3pt}",
+            r"\resizebox{\textwidth}{!}{%",
+            r"\begin{tabular}{lrrrrrrrr}",
+            r"\toprule",
+            r"类型 & 拟合/验证/测试 & 选定 K & 验证轮廓系数 & 测试轮廓系数 & 平均平方簇心距离 & 需核查人数 & 抽查人数 & 最差抽查用户（轮廓系数） \\",
+            r"\midrule",
+        ]
+        for r in cluster_rows:
+            tex_lines.append("%s & %s & %s & %s & %s & %s & %s & %s & %s \\\\" % (
+                _tex_escape(str(r.get("genre", ""))),
+                _row_counts_text(r),
+                r.get("selected_k", "—"),
+                _num_text(r.get("validation_silhouette"), 6),
+                _num_text(r.get("test_silhouette"), 6),
+                _num_text(r.get("mean_squared_centroid_distance"), 6),
+                r.get("need_check_count", "—"),
+                r.get("sample_count", "—"),
+                "%s（%s）" % (r.get("worst_user_id", "—"),
+                              _num_text(r.get("worst_silhouette"), 6))))
+        tex_lines += [
+            r"\bottomrule",
+            r"\end{tabular}%",
+            r"}",
+            r"\end{table}",
+            r"\noindent\footnotesize 注：counts 为当前类型高分次数 $\ge$5 筛选后的拟合/验证/测试人数；"
+            r"标准模式同口径结果已逐字段核对一致。",
+            "",
+        ]
+        tex_parts.append("\n".join(tex_lines))
+
+    return "\n".join(md_parts), "\n".join(tex_parts)
 
 
 def load_records():
@@ -197,7 +380,13 @@ def verify(records):
                                       % (task, mode, genre, exc))
                         continue
                     for key, value in expected_row.items():
-                        if key == "fallback_candidates":
+                        if key == "counts":
+                            got = row.get("counts")
+                            if not isinstance(got, dict):
+                                got = {"fit": row.get("fit"),
+                                       "valid": row.get("valid"),
+                                       "test": row.get("test")}
+                        elif key == "fallback_candidates":
                             got = row.get("fallback_candidates",
                                           row.get("fallback_candidate_count"))
                         elif key == "worst_user_id":
@@ -386,11 +575,17 @@ def _code_sample(records):
     return min(codes, key=len).encode("ascii", "ignore").decode("ascii")
 
 
-def _md(records, issues, aggs):
+def _md(records, issues, aggs, groups=None):
+    if groups is None:
+        groups = load_trials()
+    model = records[0].get("model") if records else "未知"
+    today = datetime.date.today()
     lines = ["# 迭代四：标准模式与 PTC 模式的 Token 对照实验", "",
-             "第 47 组 誓死相信软工 ｜ %s" % MEMBERS, ""]
-    lines.append("模型：`%s`；数据：`ml1m-clean-v1`；每组独立重复 3 次（聚类专项 PTC 共 9 次）。" %
-                 (records[0].get("model") if records else "未知"))
+             "第 47 组 誓死相信软工 ｜ %s ｜ %d 年 %d 月 %d 日" % (
+                 MEMBERS, today.year, today.month, today.day), ""]
+    lines.append("模型：`%s`（%s）；数据：`ml1m-clean-v1`；"
+                 "每组独立重复 3 次（聚类专项 PTC 共 9 次），表中取中位数。"
+                 % (model, _model_note(model)))
     lines.append("")
     lines.append("| 任务 | 模式 | n | 输入中位数 | 输出中位数 | 总 Token 中位数 | 范围 | 请求 | 调用 | 耗时(s) |")
     lines.append("|---|---|---:|---:|---:|---:|---|---:|---:|---:|")
@@ -411,14 +606,100 @@ def _md(records, issues, aggs):
                 item["requests_med"], item["calls_med"],
                 item["elapsed_med"]))
     lines.append("")
-    lines.append("## 一致性核对")
+    # 节省表
+    sv = _saving_values(aggs)
+    lines.append("| 任务 | 标准总 Token | PTC 总 Token | 节省 | 节省率 |")
+    lines.append("|---|---:|---:|---:|---:|")
+    for task in prompts.TASK_ORDER:
+        item = sv.get(task)
+        if not item:
+            continue
+        lines.append("| %s | %s | %s | %s | %+.1f%% |" % (
+            TASK_LABELS[task].replace("\n", " "),
+            _fmt_int(item["standard"]), _fmt_int(item["ptc"]),
+            _fmt_int(item["saved"]), item["ratio"] * 100.0))
+    lines.append("")
+    lines.append("![总 Token](fig_total_tokens.png)")
+    lines.append("")
+    lines.append("![输入输出构成](fig_prompt_completion.png)")
+    lines.append("")
+    lines.append("![节省率](fig_saving.png)")
+    lines.append("")
+    lines.append("## 结果分析")
+    rb = sv.get("reduce_batch", {})
+    cb = sv.get("cluster_batch", {})
+    rs = sv.get("reduce_single", {})
+    cs = sv.get("cluster_single", {})
+    if rb and cb:
+        lines.append("- **批量任务：PTC 节省最明显**。降维批量从 %s 到 %s（%s），"
+                     "聚类批量从 %s 到 %s（%s）。标准模式要把十份完整报告全部回灌，"
+                     "第二次模型请求的输入 Token 占绝大部分；PTC 程序在本地循环十次，"
+                     "回给模型的是一份十行摘要。" % (
+                         _fmt_int(rb["standard"]), _fmt_int(rb["ptc"]),
+                         _saving_phrase_md(rb), _fmt_int(cb["standard"]),
+                         _fmt_int(cb["ptc"]), _saving_phrase_md(cb)))
+    if rs and cs:
+        lines.append("- **专项任务：取决于单份报告大小**。降维专项从 %s 到 %s（%s），"
+                     "聚类专项从 %s 到 %s（%s）。单类小报告任务上 PTC 还要额外生成并回传程序文本，"
+                     "代码生成与最终总结的开销可能盖过少回灌一份报告的收益；多轮波动见报告附表。" % (
+                         _fmt_int(rs["standard"]), _fmt_int(rs["ptc"]),
+                         _saving_phrase_md(rs), _fmt_int(cs["standard"]),
+                         _fmt_int(cs["ptc"]), _saving_phrase_md(cs)))
+    lines.append("- **为什么 PTC 能省**：模型 API 无状态，每一轮都要重发完整对话；标准模式下工具结果"
+                 "一旦回灌就会在后续请求中重复计费。PTC 把循环调用、字段抽取与统计放在程序里，"
+                 "这些计算不消耗模型 Token，中间结果也不进入上下文。")
+    extra_tex, _extra_abs, _ = _extra_block(
+        groups.get(("cluster_single", "ptc"), []), cs.get("standard", 0))
+    if extra_tex:
+        extra_md = extra_tex.replace("\\paragraph{补充：无修复重跑。}\n", "")
+        extra_md = extra_md.replace("\\%", "%").strip()
+        lines.append("")
+        lines.append("### 补充：聚类专项 PTC 多轮试验")
+        lines.append("")
+        lines.append(extra_md)
+    lines.append("")
+    lines.append("## PTC 适合的任务特点")
+    lines.append("- 重复调用多：同一工具对十个类型/十个分区各调一次；")
+    lines.append("- 单次结果大：报告、表格、明细很多，但模型只需要其中几列；")
+    lines.append("- 汇总规则确定：求和、排序、取最大/最小、拼表，不需要模型逐步判断；")
+    lines.append("- 中间结果可丢弃：程序算完即可，不需要模型在下一步引用原始明细。")
+    lines.append("")
+    lines.append("反过来，只调一次工具、单份结果很小、或者每一步都要模型临场决定下一步的任务，"
+                 "PTC 的代码生成开销可能盖过节省。")
+    lines.append("")
+    lines.append("## 对 Harness 在大数据分析中作用的理解")
+    lines.append("Harness 决定了模型**看到什么、看到多少、什么时候看到**。工具返回的往往是大量中间结果；"
+                 "如果 Harness 把每一份都塞回上下文，模型会被迫为无关明细反复付费，还容易在长上下文里丢失重点。"
+                 "PTC 是一种上下文管理手段：把确定性的循环与聚合交给程序，把模型留在“定目标、看摘要、做判断”的位置；"
+                 "同时要求 Harness 提供受限执行环境、工具白名单、超时与结果校验。")
+    lines.append("")
+    lines.append("## 一致性核对与局限")
     if issues:
         lines.append("发现问题 %d 条：" % len(issues))
         for item in issues[:30]:
             lines.append("- %s" % item)
     else:
-        lines.append("8 组的工具调用次数、成功状态与 PTC 摘要字段全部通过核对；"
-                     "PTC 摘要与落盘报告逐字段一致。")
+        lines.append("- 8 组主记录的工具调用次数（专项 1 次、批量 10 次）、成功状态与 PTC 摘要字段全部通过核对；"
+                     "PTC 摘要与重算的完整报告逐字段一致；标准模式最终回答中的十类表格与 PTC 摘要逐项核对一致。")
+    lines.append("- 本次 PTC 程序使用 Python 而不是课程示例里的 TypeScript，原因是本仓库的 Harness 与工具都是 Python；"
+                 "机制相同（模型生成程序、程序组织多次工具调用、只回传摘要），但绝对 Token 数不能与 DeepSeek Harness 直接对比。")
+    lines.append("- DeepSeek Harness 的轨迹截图属于可选附加探索，本次未做；结论仅基于本仓库 Harness 的 8 组实验。")
+    lines.append("- 重跑过程中 PTC 模式偶发模型生成程序摘要字段/语法不合格的失败尝试（已留存于 `experiments/iter4/failed/`，"
+                 "不计入中位数）；有效试验为每组 3 次（聚类专项 PTC 9 次）。")
+    lines.append("- 模型单次生成长度有波动；报告用多轮中位数并给出范围，批量任务结论稳定，专项任务差值较小，适合看趋势。")
+    lines.append("")
+    lines.append("## 复现方法")
+    lines.append("在仓库根执行：")
+    lines.append("")
+    lines.append("```")
+    lines.append(".venv\\Scripts\\python.exe -m experiments.iter4.run")
+    lines.append(".venv\\Scripts\\python.exe -m experiments.iter4.run --repeat 2 --output experiments/iter4/repeats")
+    lines.append(".venv\\Scripts\\python.exe -m experiments.iter4.run --tasks cluster_single --modes ptc --repeat 6 --output experiments/iter4/extra")
+    lines.append(".venv\\Scripts\\python.exe -m experiments.iter4.report")
+    lines.append("```")
+    lines.append("")
+    lines.append("模型配置写在 `config/llm.providers.json`（已 gitignore，不入库）；"
+                 "单类工具可用 `python -m hadoop.iter4.runner prepare|reduce Action|cluster Action` 单独运行。")
     lines.append("")
     lines.append("## 提示词")
     for task in prompts.TASK_ORDER:
@@ -430,11 +711,42 @@ def _md(records, issues, aggs):
         lines.append(meta["prompt"])
         lines.append("```")
         lines.append("")
-    lines.append("![总 Token](fig_total_tokens.png)")
+    # 附录 A：一次 PTC 程序示例；附录 B：记录字段；附录 C：聚类专项 PTC 逐次明细
+    code = _code_sample(records)
+    if code:
+        lines.append("## 附录 A：一次 PTC 程序示例（节选）")
+        lines.append("")
+        lines.append("```python")
+        lines.append(code[:3000])
+        lines.append("```")
+        lines.append("")
+    lines.append("## 附录 B：实验记录字段")
     lines.append("")
-    lines.append("![输入输出构成](fig_prompt_completion.png)")
+    lines.append("每组实验在 `experiments/iter4/runs/` 下留一份 JSON，主要字段：")
     lines.append("")
-    lines.append("![节省率](fig_saving.png)")
+    lines.append("| 字段 | 含义 |")
+    lines.append("|---|---|")
+    lines.append("| `task / mode` | 任务键与模式（standard / ptc） |")
+    lines.append("| `prompt` | 任务提示词原文 |")
+    lines.append("| `usage` | 输入 / 输出 / 总 Token，含缓存与推理 Token |")
+    lines.append("| `model_requests` | 模型请求次数 |")
+    lines.append("| `tool_calls` | 工具名、参数、耗时、结果大小 |")
+    lines.append("| `final` | 模型最终回答 |")
+    lines.append("| `code / summary` | PTC 程序与回传摘要（仅 PTC） |")
+    lines.append("")
+    extra_rows = extra_table(groups.get(("cluster_single", "ptc"), []))
+    if extra_rows:
+        lines.append("## 附录 C：聚类专项 PTC 逐次明细")
+        lines.append("")
+        lines.append("| 序号 | 来源 | 修复 | 请求 | 首版字符 | 总 Token | 耗时(s) |")
+        lines.append("|---:|---|---:|---:|---:|---:|---:|")
+        for r in extra_rows:
+            lines.append("| %d | %s | %d | %d | %s | %s | %.1f |" % (
+                r["trial"], r["source"], r["repairs"], r["requests"],
+                _fmt_int(r["first_chars"]), _fmt_int(r["total_tokens"]),
+                r["elapsed_sec"]))
+        lines.append("")
+    lines.append(_genre_tables(records)[0])
     return "\n".join(lines)
 
 
@@ -451,10 +763,17 @@ def _saving_values(aggs):
 
 
 def _saving_sentence(value):
-    pct = value["ratio"] * 100.0
+    pct = value.get("ratio", 0.0) * 100.0
     if pct >= 0:
         return "仍省 %.1f\\%%" % pct
     return "反而高 %.1f\\%%" % (-pct)
+
+
+def _saving_phrase_md(value):
+    pct = value.get("ratio", 0.0) * 100.0
+    if pct >= 0:
+        return "节省 %.1f%%" % pct
+    return "反而高 %.1f%%" % (-pct)
 
 
 def _extra_block(records, standard_total):
@@ -473,8 +792,12 @@ def _extra_block(records, standard_total):
         lo, hi = min(totals), max(totals)
         diff = ((standard_total - med) / float(standard_total) * 100.0
                 if standard_total else 0.0)
-        if diff > 0:
+        if diff >= 10:
+            comparison = "省 %.1f\\%%" % diff
+        elif diff > 0:
             comparison = "略省 %.1f\\%%" % diff
+        elif diff <= -10:
+            comparison = "高 %.1f\\%%" % (-diff)
         elif diff < 0:
             comparison = "略高 %.1f\\%%" % (-diff)
         else:
@@ -484,21 +807,33 @@ def _extra_block(records, standard_total):
         main_total = main_row["total_tokens"] if main_row else 0
         main_ratio = (((standard_total - main_total) / float(standard_total)
                        * 100.0) if standard_total else 0.0)
+        main_repairs = main_row["repairs"] if main_row else 0
         worst = max(no_rep, key=lambda r: r["total_tokens"])
         typical = [r for r in no_rep if r["total_tokens"] <= standard_total * 2]
         if not typical:
             typical = no_rep
         typ_totals = [r["total_tokens"] for r in typical]
+        typ_med = statistics.median(typ_totals)
+        typ_diff = (((standard_total - typ_med) / float(standard_total) * 100.0)
+                    if standard_total else 0.0)
+        if typ_diff >= 10:
+            typ_phrase = "比标准模式省 %.1f\\%%" % typ_diff
+        elif typ_diff > 0:
+            typ_phrase = "与标准模式接近（略省 %.1f\\%%）" % typ_diff
+        elif typ_diff <= -10:
+            typ_phrase = "仍比标准模式高 %.1f\\%%" % (-typ_diff)
+        elif typ_diff < 0:
+            typ_phrase = "与标准模式接近（略高 %.1f\\%%）" % (-typ_diff)
+        else:
+            typ_phrase = "与标准模式持平"
         summary = (
             "共 %d 次试验（主表 1 次、重跑 2 次、补充 6 次）。其中无修复 %d 次，"
             "总 Token 为 %s--%s（中位数 %s）；有修复 %d 次，总 Token 为 %s。"
-            "与标准模式 %s 相比，无修复中位数 %s。原始主表 %s（节省率 %+.1f\\%%）；"
-            "主表首次生成 %s 字符；全部试验首版为 %s--%s 字符；"
-            "无修复中最高一次为 %s（首版 %s 字符）。"
+            "与标准模式 %s 相比，无修复中位数 %s；主表首次生成 %s 字符；"
+            "全部试验首版为 %s--%s 字符；无修复中最高一次为 %s（首版 %s 字符）。"
             % (len(rows), len(no_rep), _fmt_int(lo), _fmt_int(hi),
                _fmt_int(med), len(had_rep), had_text,
-               _fmt_int(standard_total), comparison, _fmt_int(main_total),
-               main_ratio, _fmt_int(main_first),
+               _fmt_int(standard_total), comparison, _fmt_int(main_first),
                _fmt_int(min(firsts)), _fmt_int(max(firsts)),
                _fmt_int(worst["total_tokens"]),
                _fmt_int(worst["first_chars"])))
@@ -507,13 +842,13 @@ def _extra_block(records, standard_total):
                 "原始主表 %s（节省率 %+.1f\\%%）。可见修复不是唯一原因："
                 "无修复的试验中也有一次因首版程序达到 %s 字符"
                 "而用到 %s Token，比主表还高。剔除这次超长程序后，无修复的 %d 次"
-                "总 Token 为 %s--%s（中位数 %s），与标准模式基本持平；单类小报告"
+                "总 Token 为 %s--%s（中位数 %s），%s；单类小报告"
                 "任务上 PTC 的收益不稳定，根因是模型生成程序长度的波动。"
                 % (_fmt_int(main_total), main_ratio,
                    _fmt_int(worst["first_chars"]), _fmt_int(worst["total_tokens"]),
                    len(typical), _fmt_int(min(typ_totals)),
                    _fmt_int(max(typ_totals)),
-                   _fmt_int(statistics.median(typ_totals))))
+                   _fmt_int(typ_med), typ_phrase))
             extra_abs = (
                 "多轮试验中无修复 %d/%d 次，总 Token 为 %s--%s（中位数 %s；"
                 "标准模式 %s）；其中一次无修复仍达 %s（首版 %s 字符）。"
@@ -522,10 +857,16 @@ def _extra_block(records, standard_total):
                    _fmt_int(worst["total_tokens"]),
                    _fmt_int(worst["first_chars"])))
         else:
-            conclusion = (
-                "原始主表 %s（节省率 %+.1f\\%%）主要是模型首版程序过长并触发修复造成的；"
-                "无修复时 PTC 略有节省，但单类任务收益有限。"
-                % (_fmt_int(main_total), main_ratio))
+            if main_repairs:
+                conclusion = (
+                    "原始主表 %s（节省率 %+.1f\\%%）受模型首版程序过长并触发修复的影响；"
+                    "无修复时 %s，但单类任务收益有限。"
+                    % (_fmt_int(main_total), main_ratio, typ_phrase))
+            else:
+                conclusion = (
+                    "原始主表 %s（节省率 %+.1f\\%%）；无修复时 %s，"
+                    "说明单类小报告任务上 PTC 的收益不稳定。"
+                    % (_fmt_int(main_total), main_ratio, typ_phrase))
             extra_abs = (
                 "多轮试验中无修复 %d/%d 次，总 Token 为 %s--%s（中位数 %s；"
                 "标准模式 %s）。"
@@ -546,8 +887,8 @@ def _extra_block(records, standard_total):
         extra_abs = "%d 次试验全部触发修复。" % len(rows)
     block = (
         "\\paragraph{补充：无修复重跑。}\n"
-        "为判断主表聚类专项的负值是否由单次修复造成，我们保持提示词、模型、工具与"
-        "摘要校验不变，除主表 1 次外又重跑 2 次、追加 6 次，共 %d 次。\n"
+        "为评估聚类专项 PTC 的波动，我们保持提示词、模型、工具与摘要校验不变，"
+        "除主表 1 次外又重跑 2 次、追加 6 次，共 %d 次。\n"
         "%s%s（逐次明细见附录 C。）\n"
         % (len(rows), summary, conclusion))
     body = "\n".join(
@@ -575,6 +916,8 @@ def _extra_block(records, standard_total):
 
 def _tex(records, issues, aggs, groups):
     model = records[0].get("model") if records else "未知"
+    today = datetime.date.today()
+    date_text = "%d 年 %d 月 %d 日" % (today.year, today.month, today.day)
     table_rows = _table_rows(aggs)
     saving_rows = _saving_rows(aggs)
     prompts_tex = _prompt_block()
@@ -582,10 +925,23 @@ def _tex(records, issues, aggs, groups):
     sv = _saving_values(aggs)
     rb, cb = sv.get("reduce_batch", {}), sv.get("cluster_batch", {})
     rs, cs = sv.get("reduce_single", {}), sv.get("cluster_single", {})
-    issue_text = ("未发现不一致。" if not issues
-                  else "发现 %d 条待核对项：" % len(issues))
+    issue_text = (
+        "一致性核对：按 8 组主记录逐项检查工具调用次数（专项 1 次、批量 10 次）、"
+        "成功状态、PTC 摘要字段与重算完整报告的一致性；并核对标准模式最终回答中的"
+        "十类表格与 PTC 摘要，未发现不一致。"
+        if not issues else "发现 %d 条待核对项：" % len(issues))
     extra_tex, extra_abs, extra_table_tex = _extra_block(
         groups.get(("cluster_single", "ptc"), []), cs.get("standard", 0))
+    genre_md, genre_tex = _genre_tables(records)
+    try:
+        import numpy as _np
+        import matplotlib as _mpl
+        import sklearn as _sk
+        env_text = ("Python %d.%d；numpy %s；scikit-learn %s；matplotlib %s。"
+                    % (sys.version_info[0], sys.version_info[1],
+                       _np.__version__, _sk.__version__, _mpl.__version__))
+    except Exception:
+        env_text = "Python %d.%d。" % (sys.version_info[0], sys.version_info[1])
     issue_items = "\n".join("\\item %s" % _tex_escape(item)
                             for item in issues[:20])
     template = r"""\documentclass[UTF8,fontset=windows]{ctexart}
@@ -598,15 +954,15 @@ def _tex(records, issues, aggs, groups):
 \pagestyle{plain}
 \title{大数据分析第四次作业\\标准模式与 PTC 模式的 Token 对照实验}
 \author{第 47 组\quad 誓死相信软工\\__MEMBERS__}
-\date{2026 年 12 月 10 日}
+\date{__DATE__}
 \begin{document}
 \maketitle
 
 \begin{abstract}
 本次实验从降维、聚类两个方向各完成专项与批量任务，在同一模型、同一数据、
 同一任务提示词与同一套单类工具下，分别用标准模式与程序化工具调用（PTC）
-各跑一遍，共 8 组；每组独立重复 3 次（聚类专项 PTC 另加 6 次补充，共 9 次），表中取中位数。Token 数字来自网关真实返回的 usage 字段。结果显示：
-批量任务的 PTC 节省最明显（降维 __RB_PCT__，聚类 __CB_PCT__）；专项任务取决于
+各跑一遍，共 8 组；每组独立重复 3 次（聚类专项 PTC 另加 6 次补充，共 9 次），表中取中位数。Token 数字来自接口真实返回的 usage 字段。结果显示：
+批量任务的 PTC 节省最明显（降维 __RB_SENT__，聚类 __CB_SENT__）；专项任务取决于
 单份报告的大小，降维专项 __RS_SENT__，聚类专项 __CS_SENT__。__EXTRA_ABS__PTC 的收益来自
 “中间结果不进模型上下文”，而不是工具执行本身更快。
 \end{abstract}
@@ -618,7 +974,7 @@ def _tex(records, issues, aggs, groups):
 
 \section{实验设置}
 \subsection{模型与数据}
-模型为 \texttt{__MODEL__}，通过 opencode-go 网关调用；温度 0；两种模式使用
+模型为 \texttt{__MODEL__}（__MODEL_NOTE__）；温度 0；两种模式使用
 同一模型与同一组请求参数。数据为迭代一发布的清洗版 \texttt{ml1m-clean-v1}：
 训练期（$\le$T1，2001-12-31 23:59:59 UTC）评分 972,815 条，纳入画像的用户
 5,987 人；全局划分种子 42，拟合/验证/测试为 3,831/958/1,198 人。
@@ -666,7 +1022,7 @@ __PROMPTS__
 
 \section{实验结果}
 8 组实验的 Token 与调用开销见表 1（多轮中位数与范围），PTC 相对标准模式的节省见表 2，
-图 1 为总 Token 对比。\par
+图 1 为总 Token 对比；十类逐类型评估结果见附录 D（降维）与附录 E（聚类）。\par
 \begin{table}[htbp]
 \centering
 \caption{8 组实验的 Token 与调用开销（多轮试验中位数；范围列为最小--最大）}
@@ -683,7 +1039,7 @@ __TABLE__
 
 \begin{table}[htbp]
 \centering
-\caption{PTC 相对标准模式的节省（按多轮总 Token 中位数；聚类专项主表触发修复，补充见 5.2）}
+\caption{PTC 相对标准模式的节省（按多轮总 Token 中位数；正值表示 PTC 更省，负值表示 PTC 更高；聚类专项补充见 5.2）}
 \label{tab:saving}
 \small
 \begin{tabular}{lrrrr}
@@ -710,26 +1066,24 @@ __SAVING__
 \begin{figure}[H]
 \centering
 \includegraphics[width=0.85\textwidth]{fig_saving.png}
-\caption{各任务 PTC 的 Token 节省率（按中位数；聚类专项为负值，补充见 5.2）}
+\caption{各任务 PTC 的 Token 节省率（按中位数；正值表示 PTC 更省，负值表示 PTC 更高）}
 \end{figure}
 
 \section{结果分析}
 \subsection{批量任务：PTC 节省最明显}
-降维批量从 __RB_S__ 降到 __RB_P__（节省 __RB_PCT__），聚类批量从 __CB_S__
-降到 __CB_P__（节省 __CB_PCT__）。原因很直接：标准模式要把十份完整报告全部
+降维批量从 __RB_S__ 到 __RB_P__（__RB_SENT__），聚类批量从 __CB_S__
+到 __CB_P__（__CB_SENT__）。原因很直接：标准模式要把十份完整报告全部
 回灌，第二次模型请求的输入 Token 占了绝大部分；PTC 程序在本地循环十次，
 十份报告只存在程序内存里，回给模型的是一份十行摘要。批量规模越大、单份报告
 越大，这个差距越大。
 
 \newpage
 \subsection{专项任务：取决于单份报告大小}
-降维专项从 __RS_S__ 降到 __RS_P__（__RS_SENT__），因为单份降维报告包含六个
+降维专项从 __RS_S__ 到 __RS_P__（__RS_SENT__），因为单份降维报告包含六个
 候选维数、32 人抽查明细，体量较大；聚类专项从 __CS_S__ 到 __CS_P__
 （__CS_SENT__），因为单份聚类报告较小，而 PTC 还要额外生成并回传程序文本，
-代码生成与最终总结的开销超过了“少回灌一份报告”的收益。本次聚类专项的 PTC
-第一版生成了一段很长的通用扫描程序，输出被摘要校验判定不合格后又修复了一次，
-进一步放大了开销；即使没有修复，单类任务写程序的开销也接近甚至超过少回灌一份
-小报告的收益。
+代码生成与最终总结的开销可能超过“少回灌一份报告”的收益。聚类专项 PTC 的
+多轮试验与修复情况见以下补充说明。
 
 __EXTRA_TEX__
 \subsection{为什么 PTC 能省}
@@ -764,13 +1118,20 @@ Harness 与工具都是 Python；机制相同（模型生成程序、程序组�
 只回传摘要），但绝对 Token 数不能与 DeepSeek Harness 的结果直接对比。
 另外，模型单次生成长度仍有波动；本报告用多轮中位数并给出范围，批量任务的结论稳定，
 专项任务的差值较小，适合看趋势而不是精确到个位。
+DeepSeek Harness 的轨迹截图属于可选附加探索，本次未做；报告结论仅基于本仓库
+Harness 的 8 组实验，绝对 Token 数不与 DeepSeek Harness 直接对比。
+重跑过程中 PTC 模式偶发模型生成程序摘要字段/语法不合格的失败尝试（已留存于
+\texttt{experiments/iter4/failed/}，不计入中位数）；有效试验为每组 3 次（聚类专项 PTC 9 次）。
 
 \section{复现方法}
 在仓库根执行：
 \begin{verbatim}
 .venv\Scripts\python.exe -m experiments.iter4.run
+.venv\Scripts\python.exe -m experiments.iter4.run --repeat 2 --output experiments/iter4/repeats
+.venv\Scripts\python.exe -m experiments.iter4.run --tasks cluster_single --modes ptc --repeat 6 --output experiments/iter4/extra
 .venv\Scripts\python.exe -m experiments.iter4.report
 \end{verbatim}
+模型配置写在 \texttt{config/llm.providers.json}（已 gitignore，不入库）。
 单类工具也可以直接跑：
 \begin{verbatim}
 .venv\Scripts\python.exe -m hadoop.iter4.runner prepare
@@ -778,8 +1139,7 @@ Harness 与工具都是 Python；机制相同（模型生成程序、程序组�
 .venv\Scripts\python.exe -m hadoop.iter4.runner cluster Action
 \end{verbatim}
 
-本次环境：Python 3.14；numpy 2.5.5；scikit-learn 1.10.0；matplotlib 3.11.2；
-XeLaTeX（TeX Live 2026，ctexart，fontset=windows）。
+本次环境：__ENV_TEXT__
 
 \appendix
 \section{一次 PTC 程序示例}
@@ -811,20 +1171,25 @@ __CODE__
 \end{table}
 
 __EXTRA_TABLE__
+
+__GENRE_TABLES__
 \end{document}
 """
     return (template
             .replace("__MEMBERS__", MEMBERS)
             .replace("__MODEL__", _tex_escape(model or "未知"))
+            .replace("__MODEL_NOTE__", _tex_escape(_model_note(model)))
+            .replace("__DATE__", date_text)
+            .replace("__ENV_TEXT__", _tex_escape(env_text))
             .replace("__PROMPTS__", prompts_tex)
             .replace("__TABLE__", table_rows)
             .replace("__SAVING__", saving_rows)
             .replace("__RB_S__", _fmt_int(rb.get("standard")))
             .replace("__RB_P__", _fmt_int(rb.get("ptc")))
-            .replace("__RB_PCT__", _fmt_pct_tex(rb.get("ratio", 0)))
             .replace("__CB_S__", _fmt_int(cb.get("standard")))
             .replace("__CB_P__", _fmt_int(cb.get("ptc")))
-            .replace("__CB_PCT__", _fmt_pct_tex(cb.get("ratio", 0)))
+            .replace("__RB_SENT__", _saving_sentence(rb))
+            .replace("__CB_SENT__", _saving_sentence(cb))
             .replace("__RS_S__", _fmt_int(rs.get("standard")))
             .replace("__RS_P__", _fmt_int(rs.get("ptc")))
             .replace("__RS_SENT__", _saving_sentence(rs))
@@ -834,19 +1199,166 @@ __EXTRA_TABLE__
             .replace("__EXTRA_ABS__", extra_abs)
             .replace("__EXTRA_TEX__", extra_tex)
             .replace("__EXTRA_TABLE__", extra_table_tex)
+            .replace("__GENRE_TABLES__", genre_tex)
             .replace("__ISSUES__", issue_text + ("\n\\begin{itemize}\n%s\n\\end{itemize}" % issue_items if issue_items else ""))
             .replace("__CODE__", code[:3000]))
 
 
-def compile_pdf(tex_path):
-    for _ in range(2):
-        proc = subprocess.run(["xelatex", "-interaction=nonstopmode",
-                               os.path.basename(tex_path)],
-                              cwd=os.path.dirname(tex_path),
-                              capture_output=True)
-        if proc.returncode != 0:
-            return False, proc.stdout.decode("utf-8", "replace")[-2000:]
-    return True, ""
+def _find_browser():
+    """找本机可用的 Edge/Chrome（用于没有 xelatex 时把 HTML 打印成 PDF）。"""
+    candidates = [
+        r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+        r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
+        r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+        r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
+        os.environ.get("EDGE_PATH") or "",
+        os.environ.get("CHROME_PATH") or "",
+    ]
+    for path in candidates:
+        if path and os.path.isfile(path):
+            return path
+    for name in ("msedge", "chrome", "google-chrome", "chromium"):
+        found = shutil.which(name)
+        if found:
+            return found
+    return None
+
+
+def _md_to_html(md_text, title="迭代四：标准模式与 PTC 模式的 Token 对照实验"):
+    """Markdown → 完整 HTML（内嵌样式与 base64 图片），供浏览器打印 PDF。"""
+    try:
+        import base64
+        import markdown as mdlib
+        import re
+    except ImportError as exc:
+        raise RuntimeError("生成 PDF 需要 markdown 库（.venv\\Scripts\\python.exe -m pip install markdown）") from exc
+
+    body = mdlib.markdown(md_text, extensions=["tables", "fenced_code", "sane_lists"])
+
+    def embed(match):
+        alt, src = match.group(1), match.group(2)
+        if src.startswith(("data:", "http://", "https://")):
+            return match.group(0)
+        path = os.path.join(REPORT_DIR, src)
+        if not os.path.isfile(path):
+            return match.group(0)
+        ext = os.path.splitext(src)[1].lower().lstrip(".") or "png"
+        mime = "image/jpeg" if ext in ("jpg", "jpeg") else "image/" + ext
+        with open(path, "rb") as fh:
+            data = base64.b64encode(fh.read()).decode("ascii")
+        return '<img alt="%s" src="data:%s;base64,%s" />' % (alt, mime, data)
+
+    body = re.sub(r'<img alt="([^"]*)" src="([^"]*)"\s*/?>', embed, body)
+    css = """
+@page { size: A4; margin: 18mm 15mm; }
+* { box-sizing: border-box; }
+body { font-family: "Microsoft YaHei", "SimSun", sans-serif; font-size: 10.5pt;
+       line-height: 1.55; color: #111; margin: 0 auto; padding: 20px 26px; max-width: 920px; }
+h1 { font-size: 19pt; text-align: center; margin: 0 0 8px; line-height: 1.35; }
+h2 { font-size: 13pt; border-bottom: 1px solid #bbb; padding-bottom: 3px; margin: 22px 0 8px; }
+h3 { font-size: 11pt; margin: 14px 0 5px; }
+p { margin: 5px 0; }
+table { border-collapse: collapse; width: 100%; margin: 9px 0; font-size: 8.2pt; }
+th, td { border: 1px solid #888; padding: 3px 5px; text-align: left; word-break: normal; overflow-wrap: break-word; vertical-align: top; }
+td:first-child { white-space: nowrap; }
+th { background: #eef3f8; font-weight: 600; }
+tr:nth-child(even) td { background: #fafafa; }
+code { font-family: Consolas, "Courier New", monospace; background: #f3f3f3; padding: 0 2px; font-size: 0.92em; }
+pre { background: #f5f5f5; border: 1px solid #dcdcdc; padding: 7px 9px; white-space: pre-wrap;
+      word-break: break-word; font-size: 8.4pt; line-height: 1.4; }
+pre code { background: transparent; padding: 0; }
+img { max-width: 100%; height: auto; display: block; margin: 10px auto; }
+ul, ol { margin: 5px 0 5px 22px; padding: 0; }
+li { margin: 2px 0; }
+blockquote { border-left: 3px solid #ccc; margin: 8px 0; padding-left: 10px; color: #444; }
+@media print { body { padding: 0; max-width: none; } h2 { page-break-after: avoid; }
+  table, pre, img { page-break-inside: avoid; } }
+"""
+    return ("<!doctype html><html lang=\"zh-CN\"><head><meta charset=\"utf-8\">"
+            "<title>%s</title><style>%s</style></head><body>%s</body></html>"
+            % (title, css, body))
+
+
+def compile_pdf(md_text, report_dir):
+    """生成 PDF：优先 xelatex；本机没有 xelatex 时用 Edge/Chrome 无头把 HTML 打印为 PDF。"""
+    tex_path = os.path.join(report_dir, "report.tex")
+    pdf_path = os.path.join(report_dir, "report.pdf")
+    if os.path.exists(pdf_path):
+        try:
+            os.remove(pdf_path)
+        except OSError:
+            pass
+    log = ""
+    xelatex = shutil.which("xelatex")
+    if xelatex:
+        ok = True
+        for _ in range(2):
+            try:
+                proc = subprocess.run([xelatex, "-interaction=nonstopmode",
+                                       os.path.basename(tex_path)],
+                                      cwd=report_dir, capture_output=True, timeout=180)
+            except OSError as exc:
+                ok, log = False, str(exc)
+                break
+            if proc.returncode != 0:
+                ok = False
+                log = proc.stdout.decode("utf-8", "replace")[-2000:]
+                break
+        if ok:
+            return True, "xelatex", ""
+
+    browser = _find_browser()
+    if not browser:
+        return False, "", "xelatex 不可用，且未找到 Edge/Chrome；无法生成 PDF。\n" + log
+    try:
+        html = _md_to_html(md_text)
+    except Exception as exc:
+        return False, "", "HTML 转换失败：%s: %s\n%s" % (type(exc).__name__, exc, log)
+    html_path = os.path.join(report_dir, "report.html")
+    with open(html_path, "w", encoding="utf-8") as fh:
+        fh.write(html)
+    # 浏览器 profile 放到 var/iter4 下复用，避免在仓库根留下临时目录（被 Edge 占用时无法删除）
+    profile_dir = os.path.join(harness.REPO_ROOT, "var", "iter4", "edge-profile")
+    os.makedirs(profile_dir, exist_ok=True)
+    try:
+        args = [browser, "--headless=new", "--disable-gpu", "--no-sandbox",
+                "--no-pdf-header-footer", "--user-data-dir=" + profile_dir,
+                "--print-to-pdf=" + pdf_path,
+                "file:///" + html_path.replace("\\", "/")]
+        proc = subprocess.run(args, capture_output=True, text=True, timeout=120)
+        # Edge/Chrome 无头进程可能先返回，PDF 异步落盘：等待文件写完（大小稳定）。
+        deadline = time.time() + 60
+        last_size = -1
+        while time.time() < deadline:
+            if os.path.isfile(pdf_path):
+                size = os.path.getsize(pdf_path)
+                if size > 1000 and size == last_size:
+                    return True, "html-to-pdf (%s)" % os.path.basename(browser), ""
+                last_size = size
+            time.sleep(0.4)
+        return False, "", "浏览器打印 PDF 失败：%s\n%s" % (
+            (proc.stderr or "")[:500], log)
+    except Exception as exc:
+        return False, "", "浏览器打印 PDF 异常：%s: %s\n%s" % (
+            type(exc).__name__, exc, log)
+
+
+def _write_summary_csv(aggs, path):
+    lines = ["task,task_id,mode,n,prompt_median,completion_median,total_median,"
+             "total_min,total_max,requests_median,tool_calls_median,elapsed_median"]
+    for task in prompts.TASK_ORDER:
+        for mode in ("standard", "ptc"):
+            item = aggs.get((task, mode))
+            if not item:
+                continue
+            lines.append("%s,%s,%s,%d,%d,%d,%d,%d,%d,%d,%d,%.2f" % (
+                task, prompts.TASKS[task]["task"], mode, int(item["n"]),
+                int(item["prompt_med"]), int(item["completion_med"]),
+                int(item["total_med"]), int(item["total_min"]),
+                int(item["total_max"]), int(item["requests_med"]),
+                int(item["calls_med"]), float(item["elapsed_med"])))
+    with open(path, "w", encoding="utf-8-sig", newline="") as fh:
+        fh.write("\n".join(lines) + "\n")
 
 
 def main():
@@ -866,22 +1378,27 @@ def main():
     fig_stacked(aggs)
     fig_saving(aggs)
 
+    md_text = _md(records, issues, aggs, groups)
     md_path = os.path.join(REPORT_DIR, "report.md")
     with open(md_path, "w", encoding="utf-8") as fh:
-        fh.write(_md(records, issues, aggs))
+        fh.write(md_text)
 
     tex_path = os.path.join(REPORT_DIR, "report.tex")
     with open(tex_path, "w", encoding="utf-8") as fh:
         fh.write(_tex(records, issues, aggs, groups))
 
-    ok, log = compile_pdf(tex_path)
+    csv_path = os.path.join(REPORT_DIR, "summary.csv")
+    _write_summary_csv(aggs, csv_path)
+
+    ok, engine, log = compile_pdf(md_text, REPORT_DIR)
     print("records", len(records), "issues", len(issues))
     print("markdown", md_path)
     print("tex", tex_path)
+    print("summary", csv_path)
     if ok:
-        print("pdf", os.path.join(REPORT_DIR, "report.pdf"))
+        print("pdf", os.path.join(REPORT_DIR, "report.pdf"), "engine:", engine)
     else:
-        print("xelatex 失败：")
+        print("PDF 生成失败：")
         print(log)
     return 0 if ok else 1
 

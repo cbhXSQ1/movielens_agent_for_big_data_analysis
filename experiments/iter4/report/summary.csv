@@ -1,9 +1,9 @@
 ﻿task,task_id,mode,n,prompt_median,completion_median,total_median,total_min,total_max,requests_median,tool_calls_median,elapsed_median
-reduce_single,2.1,standard,3,5283,746,6029,5920,6324,2,1,11.91
-reduce_single,2.1,ptc,3,2303,1788,4237,3244,4953,2,1,24.43
-reduce_batch,2.2,standard,3,41199,3348,44547,44168,45043,2,10,45.65
-reduce_batch,2.2,ptc,3,4352,3719,7866,7176,8462,3,10,74.55
-cluster_single,3.1,standard,3,3136,637,3767,3757,4082,2,1,10.78
-cluster_single,3.1,ptc,9,2393,1856,4181,3002,18589,3,1,27.4
-cluster_batch,3.2,standard,3,19905,2814,22719,22595,23348,2,10,46.74
-cluster_batch,3.2,ptc,3,4143,3430,7573,7478,8198,3,10,103.94
+reduce_single,2.1,standard,3,5280,804,6089,6034,6150,2,1,5.99
+reduce_single,2.1,ptc,3,1470,1004,2474,1815,5648,2,1,9.88
+reduce_batch,2.2,standard,3,41218,2729,43921,43776,44419,2,10,31.01
+reduce_batch,2.2,ptc,3,4533,3474,8006,6932,9376,3,10,60.27
+cluster_single,3.1,standard,3,3138,839,3977,3868,4105,2,1,6.84
+cluster_single,3.1,ptc,9,2844,3857,6604,4635,10476,3,1,19.33
+cluster_batch,3.2,standard,3,19909,2862,22844,22529,23000,2,10,38.08
+cluster_batch,3.2,ptc,3,5177,4553,9622,9153,9730,3,10,74.44
