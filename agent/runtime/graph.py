@@ -65,6 +65,8 @@ class RuntimeState(TypedDict, total=False):
     final: str
     guard_warning: str        # 未溯源数字的软提示（无提示为 None/缺省）
     guard_spans: list         # [{"number","start","end"}]，原文中的位置区间
+    usage: dict               # 迭代四：累计 token 用量（prompt/completion/total）
+    model_requests: int       # 迭代四：本轮模型请求次数
     error: dict
 
 
@@ -75,11 +77,17 @@ class NullProvider(object):
         raise ModelError("MODEL_ERROR", "占位 provider 不应被调用")
 
 
-def build_tool_schemas():
-    """把 TOOL_SPECS 转成 OpenAI 原生 tools 数组（供模型 function calling）。"""
+def build_tool_schemas(names=None):
+    """把 TOOL_SPECS 转成 OpenAI 原生 tools 数组（供模型 function calling）。
+
+    `names` 为空时给全部工具；实验可只传入本次任务的两个单类工具，
+    避免无关工具污染提示词与 token 统计。
+    """
     out = []
-    for name in tool_specs.tool_names():
+    for name in (tool_specs.tool_names() if names is None else names):
         spec = tool_specs.schema_for(name)
+        if spec is None:
+            continue
         out.append({"type": "function",
                     "function": {"name": spec["name"],
                                  "description": spec["description"],
@@ -92,17 +100,32 @@ def _clip(value, limit=MAX_TOOL_RESULT_CHARS):
     return text[:limit] + ("…（截断）" if len(text) > limit else "")
 
 
+def _empty_usage():
+    return {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0,
+            "cached_tokens": 0, "reasoning_tokens": 0}
+
+
+def _merge_usage(base, delta):
+    out = dict(base or _empty_usage())
+    for key in ("prompt_tokens", "completion_tokens", "total_tokens",
+                "cached_tokens", "reasoning_tokens"):
+        out[key] = int(out.get(key) or 0) + int((delta or {}).get(key) or 0)
+    return out
+
+
 def _collect_events(events, on_delta=None):
-    """把模型事件流聚成 (文本, 推理内容, [ToolCall], finish_reason)。
+    """把模型事件流聚成 (文本, 推理内容, [ToolCall], finish_reason, usage)。
 
     阶段 3b：边收边把文本增量经 `on_delta(text)` 交给上层 —— 这就是
     `message_delta` 的**逐段**来源（不改变聚合结果，纯旁路回调）。
     阶段 4+（真机联调）：思考型模型的 `reasoning_content` 单独聚合，工具往返时回传。
+    迭代四：`usage` 事件单独累计，供 Harness 对照实验统计输入/输出 token。
     """
     text_parts = []
     reasoning_parts = []
     tool_calls = []
     finish = "stop"
+    usage = _empty_usage()
     for event in events:
         kind = getattr(event, "kind", None)
         if kind == "text_delta":
@@ -114,9 +137,11 @@ def _collect_events(events, on_delta=None):
             reasoning_parts.append(event.text or "")
         elif kind == "tool_call":
             tool_calls.append(event)
+        elif kind == "usage":
+            usage = _merge_usage(usage, event.to_dict())
         elif kind == "done":
             finish = getattr(event, "finish_reason", "stop") or "stop"
-    return "".join(text_parts), "".join(reasoning_parts), tool_calls, finish
+    return "".join(text_parts), "".join(reasoning_parts), tool_calls, finish, usage
 
 
 def _parse_content(content):
@@ -174,7 +199,8 @@ def make_step_note(name, args, ok, envelope, artifacts):
 
 
 def build_graph(provider, tool_backend, artifacts, checkpointer, facts,
-                on_delta=None, options=None):
+                on_delta=None, options=None, system_prompt=None,
+                tool_names=None, tool_result_limit=None, max_steps=None):
     """编译一张绑定「本轮依赖」的运行时图（检查点持久化）。
 
     每次 run_turn 传入不同的 provider / tool_backend / facts，因此按回合编译；
@@ -183,50 +209,71 @@ def build_graph(provider, tool_backend, artifacts, checkpointer, facts,
     阶段 3b：`on_delta(text)` 是模型流式文本增量的旁路回调（→ `message_delta`）。
     `options` 是透传给模型请求的可选装载项（如 `reasoning_effort`）；缺省 None 时
     请求装配与既有行为完全一致。
+
+    迭代四（Harness 对照实验）：
+      * `system_prompt` 覆盖默认系统提示（任务专用提示）；
+      * `tool_names` 只暴露指定工具（标准模式只给本次任务的两个单类工具）；
+      * `tool_result_limit` 覆盖工具结果回灌上限（标准模式要让模型看到完整报告）。
     """
     facts = facts or {}
-    schemas = build_tool_schemas()
+    schemas = build_tool_schemas(tool_names)
+    system_text = system_prompt or TOOL_SYSTEM
+    clip_limit = (MAX_TOOL_RESULT_CHARS if tool_result_limit is None
+                  else int(tool_result_limit))
+    step_limit = MAX_STEPS if max_steps is None else int(max_steps)
 
     def model_node(state):
         # 已有终态（错误 / 上限 / 拦截）时不再调模型
         if state.get("error") or state.get("limit_reached") or state.get("blocked"):
             return {}
-        if (state.get("calls", 0) >= MAX_STEPS
+        if (state.get("calls", 0) >= step_limit
                 or time.time() > state.get("deadline", time.time() + MAX_LOOP_SECONDS)):
             return {"limit_reached": True}
+        requests = int(state.get("model_requests", 0)) + 1
         openai_messages = bridge.to_openai(
-            [SystemMessage(content=TOOL_SYSTEM)] + list(state.get("messages") or []))
+            [SystemMessage(content=system_text)] + list(state.get("messages") or []))
         try:
             events = provider.stream_chat(openai_messages, tools=schemas,
                                           options=options)
-            text, reasoning, tool_calls, _finish = _collect_events(events, on_delta)
+            text, reasoning, tool_calls, _finish, call_usage = _collect_events(
+                events, on_delta)
+            usage = _merge_usage(state.get("usage"), call_usage)
         except ModelError as exc:
-            return {"error": exc.to_envelope()["error"]}
+            return {"error": exc.to_envelope()["error"],
+                    "usage": state.get("usage") or _empty_usage(),
+                    "model_requests": requests}
         except Exception as exc:                    # 传输/解析异常：如实报错，不回退
             return {"error": {"code": "MODEL_ERROR",
-                              "message": "模型调用异常：%s" % exc}}
+                              "message": "模型调用异常：%s" % exc},
+                    "usage": state.get("usage") or _empty_usage(),
+                    "model_requests": requests}
 
+        common = {"usage": usage, "model_requests": requests}
         if tool_calls:                              # 原生 tool_calls
             ai = bridge.assistant_from_calls(text, tool_calls, bridge.PROTOCOL_NATIVE, reasoning)
-            return {"messages": [ai], "calls": state.get("calls", 0) + 1}
+            return dict(common, messages=[ai], calls=state.get("calls", 0) + 1)
 
         parsed = _parse_content(text)
         if parsed is not None and parsed[0] == "tool":   # 严格 JSON 的 {"action"}
             ai = bridge.assistant_from_strict_action(parsed[1], parsed[2])
-            return {"messages": [ai], "calls": state.get("calls", 0) + 1}
+            return dict(common, messages=[ai], calls=state.get("calls", 0) + 1)
         if parsed is None:                          # 空输出：如实报错
             if _finish == "length":
-                return {"error": {"code": "MODEL_ERROR",
-                                  "message": "模型输出达到服务端 token 上限（finish_reason=length），"
-                                             "回答被截断；可缩短问题或换输出上限更高的模型"}}
+                return dict(common, error={
+                    "code": "MODEL_ERROR",
+                    "message": "模型输出达到服务端 token 上限（finish_reason=length），"
+                               "回答被截断；可缩短问题或换输出上限更高的模型"})
             if (reasoning or "").strip():
-                return {"error": {"code": "MODEL_ERROR",
-                                  "message": "模型只返回了推理内容、没有正文（输出可能被服务端 "
-                                             "token 上限截断）"}}
-            return {"error": {"code": "MODEL_ERROR", "message": "模型未给出有效回答"}}
+                return dict(common, error={
+                    "code": "MODEL_ERROR",
+                    "message": "模型只返回了推理内容、没有正文（输出可能被服务端 "
+                               "token 上限截断）"})
+            return dict(common, error={"code": "MODEL_ERROR",
+                                       "message": "模型未给出有效回答"})
 
         final_text = parsed[1]
-        result = {"messages": [AIMessage(content=final_text)], "final": final_text}
+        result = dict(common, messages=[AIMessage(content=final_text)],
+                      final=final_text)
         guarded = _guard_final(final_text, state)
         if guarded is not None:                     # 软提示：不重写、不拦截
             result.update(guarded)
@@ -284,7 +331,7 @@ def build_graph(provider, tool_backend, artifacts, checkpointer, facts,
             ok, envelope = tool_backend.execute(name, args)
             notes.append(_make_step_note(name, args, ok, envelope, artifacts))
             out_messages.append(bridge.tool_message(
-                _clip(envelope), call_id, name))
+                _clip(envelope, clip_limit), call_id, name))
         return {"messages": out_messages, "steps": notes, "plan_retries": plan_retries}
 
     def route_after_model(state):

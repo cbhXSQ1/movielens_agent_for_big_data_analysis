@@ -13,6 +13,7 @@
 EVENT_TEXT_DELTA = "text_delta"
 EVENT_REASONING_DELTA = "reasoning_delta"
 EVENT_TOOL_CALL = "tool_call"
+EVENT_USAGE = "usage"
 EVENT_DONE = "done"
 
 
@@ -85,6 +86,37 @@ class StreamEnd(object):
 
     def __repr__(self):
         return "StreamEnd(%r)" % (self.finish_reason,)
+
+
+class Usage(object):
+    """一次模型请求的 token 用量（网关 usage 字段）。
+
+    字段与 OpenAI 兼容网关一致：prompt / completion / total；
+    `cached_tokens` 与 `reasoning_tokens` 只在网关给出时记录（缺省 0）。
+    """
+
+    kind = EVENT_USAGE
+
+    def __init__(self, prompt_tokens=0, completion_tokens=0, total_tokens=None,
+                 cached_tokens=0, reasoning_tokens=0):
+        self.prompt_tokens = int(prompt_tokens or 0)
+        self.completion_tokens = int(completion_tokens or 0)
+        self.total_tokens = int(total_tokens if total_tokens is not None
+                                else self.prompt_tokens + self.completion_tokens)
+        self.cached_tokens = int(cached_tokens or 0)
+        self.reasoning_tokens = int(reasoning_tokens or 0)
+
+    def to_dict(self):
+        return {"type": self.kind,
+                "prompt_tokens": self.prompt_tokens,
+                "completion_tokens": self.completion_tokens,
+                "total_tokens": self.total_tokens,
+                "cached_tokens": self.cached_tokens,
+                "reasoning_tokens": self.reasoning_tokens}
+
+    def __repr__(self):
+        return "Usage(prompt=%d, completion=%d, total=%d)" % (
+            self.prompt_tokens, self.completion_tokens, self.total_tokens)
 
 
 def event_to_dict(event):

@@ -213,6 +213,67 @@ for _name, _remote_spec in mcp_tools.REMOTE_TOOL_SPECS.items():
     TOOL_SPECS[_name] = _remote_spec
 del _name, _remote_spec
 
+#: 迭代四（Harness 对照实验）：两个单类工具 + 一个数据准备工具。
+#: 这里不 import hadoop.iter4（它会拉起 sklearn），枚举直接写死，避免
+#: 没装 ML 依赖的环境连 Agent 都起不来。
+_ITER4_GENRES = (
+    "Action", "Adventure", "Animation", "Children's", "Comedy", "Crime",
+    "Documentary", "Drama", "Fantasy", "Film-Noir", "Horror", "Musical",
+    "Mystery", "Romance", "Sci-Fi", "Thriller", "War", "Western",
+)
+
+TOOL_SPECS.update({
+    "iter4_prepare": {
+        "name": "iter4_prepare",
+        "source": SOURCE_LOCAL,
+        "description": "迭代四数据准备：构造 18 维用户画像与全局用户划分清单"
+                       "（只用 ≤T1 的评分，种子 42）。批量任务前调一次；"
+                       "已缓存时直接复用。",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "force": {"type": "boolean",
+                          "description": "True 时忽略缓存重建（默认 False）"},
+                "data_dir": {"type": "string",
+                             "description": "ml-1m 数据目录；缺省自动查找清洗版"},
+            },
+            "required": [],
+        },
+    },
+    "iter4_reduce_genre": {
+        "name": "iter4_reduce_genre",
+        "source": SOURCE_LOCAL,
+        "description": "迭代四任务 2.1：对**一个**电影类型的偏好用户做 PCA 降维评估，"
+                       "返回完整报告（候选维数、推荐维数、压缩比、测试保留率、"
+                       "重构 RMSE、验收状态、回退候选、抽查与最差用户）。"
+                       "只接收一个类型；批量请对十类各调一次。",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "genre": {"type": "string", "enum": list(_ITER4_GENRES),
+                          "description": "电影类型英文名，如 Action"},
+            },
+            "required": ["genre"],
+        },
+    },
+    "iter4_cluster_genre": {
+        "name": "iter4_cluster_genre",
+        "source": SOURCE_LOCAL,
+        "description": "迭代四任务 3.1：对**一个**电影类型的偏好用户做 K-Means 聚类评估，"
+                       "返回完整报告（候选 K、选定 K、验证/测试轮廓系数、"
+                       "平均平方簇心距离、各簇占比、群体偏好、边界核查）。"
+                       "只接收一个类型；批量请对十类各调一次。",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "genre": {"type": "string", "enum": list(_ITER4_GENRES),
+                          "description": "电影类型英文名，如 Action"},
+            },
+            "required": ["genre"],
+        },
+    },
+})
+
 
 #: 工具调用名 → tools.py 实现函数名（单测据此锁定 schema 与实现参数一致）
 SPEC_TO_FUNCTION = {
@@ -227,6 +288,9 @@ SPEC_TO_FUNCTION = {
     "quick_clean_demo": "quick_clean_demo",
     "start_clean_task": "start_clean_task",
     "score_task": "score_task",
+    "iter4_prepare": "iter4_prepare",
+    "iter4_reduce_genre": "iter4_reduce_genre",
+    "iter4_cluster_genre": "iter4_cluster_genre",
 }
 
 #: v1.1 预留位（当前已空：start_clean_task / score_task 已于 2026-09-30 转正）

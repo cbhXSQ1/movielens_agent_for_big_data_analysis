@@ -86,6 +86,10 @@ POLICY = {
     "rank_movies_topic_pagerank": {"read_only": True},
     "get_graph_evidence": {"read_only": True},
     "get_graph_subgraph": {"read_only": True},
+    # 迭代四 Harness 对照实验：本机计算，不占远端执行位，也不碰原始数据前置。
+    "iter4_prepare": {},
+    "iter4_reduce_genre": {},
+    "iter4_cluster_genre": {},
 }
 
 #: v1.1 预留位（当前已空：两项已于 2026-09-30 转正）

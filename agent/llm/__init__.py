@@ -25,7 +25,7 @@ from .errors import (ModelError, NOT_CONFIGURED, PROVIDER_UNKNOWN, AUTH_FAILED,
                      NETWORK_UNREACHABLE, UPSTREAM_ERROR, HTTP_ERROR,
                      BAD_RESPONSE, MODEL_ERROR, classify_exception,
                      classify_http_code)
-from .events import TextDelta, ToolCall, StreamEnd, event_to_dict
+from .events import TextDelta, ToolCall, StreamEnd, Usage, event_to_dict
 from .providers import (BaseProvider, OpenAIProvider, OpencodeProvider,
                         build_provider)
 from .sse import SseStreamParser
@@ -37,7 +37,7 @@ __all__ = [
     "BAD_PATH", "RATE_LIMITED", "BAD_REQUEST", "TIMEOUT",
     "NETWORK_UNREACHABLE", "UPSTREAM_ERROR", "HTTP_ERROR", "BAD_RESPONSE",
     "MODEL_ERROR", "classify_exception", "classify_http_code",
-    "TextDelta", "ToolCall", "StreamEnd", "event_to_dict",
+    "TextDelta", "ToolCall", "StreamEnd", "Usage", "event_to_dict",
     "BaseProvider", "OpenAIProvider", "OpencodeProvider", "build_provider",
     "SseStreamParser", "HttpTransport", "FakeStreamTransport",
 ]

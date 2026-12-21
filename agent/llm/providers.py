@@ -115,6 +115,9 @@ class OpenAIProvider(BaseProvider):
             "model": opts.get("model") or self.config.base.model,
             "messages": messages,
             "stream": True,
+            # 迭代四：要求网关在流末尾回传 usage（输入/输出/总 token），
+            # 供 Harness 对照实验统计；OpenAI 兼容端点均支持该字段。
+            "stream_options": {"include_usage": True},
             "temperature": opts.get("temperature", self.config.base.temperature),
         }
         # 默认不限制输出：0/未配置就不发 max_tokens，避免推理段吃光预算导致正文为空。

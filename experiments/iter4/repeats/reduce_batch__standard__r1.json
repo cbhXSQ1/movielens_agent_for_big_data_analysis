@@ -1,0 +1,78 @@
+{
+  "task": "reduce_batch",
+  "task_id": "2.2",
+  "mode": "standard",
+  "model": "deepseek-v4.1-flash",
+  "prompt": "请对以下十种电影类型依次执行降维评估（任务 2.2）：Action、Adventure、Animation、Comedy、Crime、Drama、Horror、Romance、Sci-Fi、Thriller。每种类型调用一次 iter4_reduce_genre，共十次；最后汇总成一张每类一行的表，列出三组人数、推荐维数、压缩比例、测试保留率、重构 RMSE、验收状态、回退候选数、抽查人数、最差用户与保留数，并给出十类的平均保留率与总体结论。",
+  "system_prompt": "你是数据分析 Agent。你只能使用下面两个工具：\n- iter4_reduce_genre(genre)：对一个电影类型做 PCA 降维评估，返回完整报告。\n- iter4_cluster_genre(genre)：对一个电影类型做 K-Means 聚类评估，返回完整报告。\n\n调用工具获取真实结果，再用中文总结。不要编造数字；工具报错就如实说明。\n批量任务允许在同一次响应里并行发起多个独立工具调用；每个类型仍必须单独调用一次。\n",
+  "ok": true,
+  "error": null,
+  "usage": {
+    "prompt_tokens": 41226,
+    "completion_tokens": 3817,
+    "total_tokens": 45043,
+    "cached_tokens": 1024,
+    "reasoning_tokens": 2313
+  },
+  "model_requests": 2,
+  "tool_call_count": 10,
+  "tool_calls": [
+    {
+      "tool": "iter4_reduce_genre",
+      "ok": true
+    },
+    {
+      "tool": "iter4_reduce_genre",
+      "ok": true
+    },
+    {
+      "tool": "iter4_reduce_genre",
+      "ok": true
+    },
+    {
+      "tool": "iter4_reduce_genre",
+      "ok": true
+    },
+    {
+      "tool": "iter4_reduce_genre",
+      "ok": true
+    },
+    {
+      "tool": "iter4_reduce_genre",
+      "ok": true
+    },
+    {
+      "tool": "iter4_reduce_genre",
+      "ok": true
+    },
+    {
+      "tool": "iter4_reduce_genre",
+      "ok": true
+    },
+    {
+      "tool": "iter4_reduce_genre",
+      "ok": true
+    },
+    {
+      "tool": "iter4_reduce_genre",
+      "ok": true
+    }
+  ],
+  "final": "## 降维评估结果汇总（十类，每类调用一次 `iter4_reduce_genre`；工具返回 task=\"2.1\"，全部 ok=true）\n\n| 类型 | 三组人数 (fit / valid / test) | 推荐维数 | 压缩比例 | 测试保留率 | 重构 RMSE | 验收状态 | 回退候选数 | 抽查人数 | 最差用户 | 最差保留数 (k=10) |\n|---|---|---|---|---|---|---|---|---|---|---|\n| Action | 2906 / 716 / 910 | 10 | 0.444444 | 0.817143 | 0.009065 | 通过 | 7 | 32 | 5170 | 6 |\n| Adventure | 2225 / 549 / 696 | 10 | 0.444444 | 0.836782 | 0.007530 | 通过 | 8 | 32 | 2551 | 6 |\n| Animation | 1052 / 284 / 311 | 10 | 0.444444 | 0.857556 | 0.006240 | 通过 | 7 | 32 | 696 | 7 |\n| Comedy | 3332 / 829 / 1039 | 12 | 0.333333 | 0.868624 | 0.006491 | 通过 | 3 | 32 | 2094 | 5 |\n| Crime | 1892 / 476 / 592 | 10 | 0.444444 | 0.831757 | 0.007874 | 通过 | 4 | 32 | 6020 | 5 |\n| Drama | 3525 / 878 / 1114 | 12 | 0.333333 | 0.867415 | 0.007170 | 通过 | 5 | 32 | 503 | 5 |\n| Horror | 1200 / 306 / 378 | 10 | 0.444444 | 0.885185 | 0.006395 | 通过 | 1 | 32 | 2955 | 4 |\n| Romance | 2431 / 629 / 748 | 10 | 0.444444 | 0.829278 | 0.008037 | 通过 | 8 | 32 | 5447 | 5 |\n| Sci-Fi | 2303 / 561 / 739 | 10 | 0.444444 | 0.836265 | 0.007459 | 通过 | 2 | 32 | 3104 | 7 |\n| Thriller | 2834 / 705 / 891 | 10 | 0.444444 | 0.816386 | 0.008977 | 通过 | 6 | 32 | 700 | 5 |\n\n## 总体指标\n\n- **验收状态**：10/10 全部\"通过\"，无回退、无失败类型。\n- **测试保留率（十类简单平均）**：**84.46%**（8.446391 / 10）；按测试人数加权平均约 **84.31%**（6254.2 / 7418）。\n- **保留率区间**：最低 Thriller 81.64%，最高 Horror 88.52%，极差约 6.9 个百分点，全部高于 80% 目标线。\n- **重构 RMSE 均值**：约 **0.007524**（区间 0.006240 Animation ～ 0.009065 Action）。\n- **推荐维数**：8 类选 10 维（压缩比例 0.444444），Comedy 与 Drama 两类升到 12 维（压缩比例 0.333333）。原因是这两类规模最大（fit 3332、3525），在 10 维时验证保留率分别为 0.799517 / 0.795558，均略低于 0.8 阈值，因此升到 12 维（0.867069 / 0.863212）。\n- **抽查（每类 32 人，neighbor_k=10）**：最差用户保留数为 4～7 个近邻；Horror 的 2955 号用户仅保留 4 个（最差），另有多类最差为 5（Comedy 2094、Crime 6020、Drama 503、Romance 5447、Thriller 700）。\n\n## 结论\n\n十类偏好的降维评估全部通过：推荐维数集中在 10 维（Comedy、Drama 为 12 维），测试保留率平均约 84.5%，重构 RMSE 均在 0.01 以下，说明在约三分之一到五分之二左右的压缩比例下，仍能保持 80% 以上的近邻结构保留。需关注两点：① 规模最大的 Comedy 和 Drama 未达到 10 维达标线，需花费更多维度预算（12 维）；② 少数尾部长尾用户（如 Horror 2955、Comedy 2094 等）近邻保留只有 4～5 个，属于降维的弱势个体，可作为后续分层或个性化维度的备选关注对象。注：回退候选数与压缩比例直接取自工具返回字段，未作二次推断。",
+  "elapsed_sec": 45.602,
+  "expected_tool_calls": 10,
+  "expected_genres": [
+    "Action",
+    "Adventure",
+    "Animation",
+    "Comedy",
+    "Crime",
+    "Drama",
+    "Horror",
+    "Romance",
+    "Sci-Fi",
+    "Thriller"
+  ],
+  "repeat": 0,
+  "dry_run": false
+}

@@ -933,11 +933,12 @@ class Handler(BaseHTTPRequestHandler):
             "USAGE", "未知路径：%s" % self.path))
 
     def _post_message(self, runtime, cid, body):
-        """发消息：`offline` → run_offline；`llm` → run_turn；两者同形信封。"""
+        """发消息：`offline` → run_offline；`llm` → run_turn；`ptc` → run_ptc_turn。"""
         mode = (body.get("mode") or "").strip().lower()
-        if mode not in ("offline", "llm"):
+        if mode not in ("offline", "llm", "ptc"):
             return self._send(200, _error_envelope(
-                "USAGE", "mode 必须是 offline 或 llm（收到：%r）" % body.get("mode")))
+                "USAGE", "mode 必须是 offline / llm / ptc（收到：%r）"
+                         % body.get("mode")))
 
         # 本次上下文覆盖（写入该对话上下文，同 §3.4）
         override = body.get("context")
@@ -959,7 +960,7 @@ class Handler(BaseHTTPRequestHandler):
             text = body.get("text")
             if not text or not str(text).strip():
                 return self._send(200, _error_envelope(
-                    "USAGE", "llm 模式必须提供文本 text"))
+                    "USAGE", "%s 模式必须提供文本 text" % mode))
             provider, perr = _provider_from_body(body)
             if perr is not None:
                 return self._send(200, perr)
@@ -967,8 +968,12 @@ class Handler(BaseHTTPRequestHandler):
             effort = _reasoning_effort_option(body.get("reasoning_effort"))
             if effort is not None:
                 options = {"reasoning_effort": effort}
-            result = runtime.run_turn(cid, text, provider=provider,
-                                      options=options)
+            if mode == "ptc":
+                result = runtime.run_ptc_turn(cid, text, provider=provider,
+                                              options=options)
+            else:
+                result = runtime.run_turn(cid, text, provider=provider,
+                                          options=options)
         return self._send(200, result)
 
     def handle_one_request(self):

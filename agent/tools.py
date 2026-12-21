@@ -258,6 +258,39 @@ def run_and_wait(poll_seconds=5, timeout_seconds=1800, on_progress=None, **start
     }}
 
 
+# 迭代四（Harness 对照实验）：两个单类工具。
+# 只接收一个电影类型；批量必须由调用方循环十次，故不提供批量工具。
+def _iter4_call(name, args):
+    try:
+        from hadoop.iter4 import tasks
+        return tasks.run_tool(name, args)
+    except Exception as exc:                       # 依赖缺失 / 数据缺失如实报
+        return {"ok": False, "error": {
+            "code": "ITER4_UNAVAILABLE",
+            "message": "%s: %s" % (type(exc).__name__, exc)}}
+
+
+def iter4_prepare(force=False, data_dir=None):
+    """构造（或读取）18 维画像与全局划分清单；批量任务前调一次。"""
+    try:
+        from hadoop.iter4 import tasks
+        return tasks.prepare(directory=data_dir, force=force)
+    except Exception as exc:
+        return {"ok": False, "error": {
+            "code": "ITER4_UNAVAILABLE",
+            "message": "%s: %s" % (type(exc).__name__, exc)}}
+
+
+def iter4_reduce_genre(genre):
+    """任务 2.1：对一个电影类型做 PCA 选维、近邻保留率与测试验收。"""
+    return _iter4_call("iter4_reduce_genre", {"genre": genre})
+
+
+def iter4_cluster_genre(genre):
+    """任务 3.1：对一个电影类型做 K-Means 选 K、测试评价与边界核查。"""
+    return _iter4_call("iter4_cluster_genre", {"genre": genre})
+
+
 # 对外暴露的工具清单（供 CLI / 前端 / 汇报材料引用）
 TOOL_NAMES = (
     "validate_config",
@@ -271,4 +304,7 @@ TOOL_NAMES = (
     "start_clean_task",   # v1.1：只清洗不评分不发布
     "score_task",         # v1.1：独立评分（raw/published/task）
     "quick_clean_demo",   # 附加工具，非契约子命令
+    "iter4_prepare",      # 迭代四：构造画像与全局划分
+    "iter4_reduce_genre",  # 迭代四：单类降维
+    "iter4_cluster_genre",  # 迭代四：单类聚类
 )

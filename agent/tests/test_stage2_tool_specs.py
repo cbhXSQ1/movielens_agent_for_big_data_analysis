@@ -34,16 +34,19 @@ class TestToolSource(unittest.TestCase):
         self.assertEqual(DEFAULT_SOURCE, source_for("no_such_tool"))
 
     def test_shared_tools_are_mcp_only_demo_is_local(self):
-        """共享能力一律走远端；本机只留快速演示（quick_clean_demo）。"""
+        """共享能力一律走远端；本机只留快速演示与迭代四单类工具。"""
         local = [name for name in tool_names() if source_for(name) == SOURCE_LOCAL]
-        self.assertEqual(["quick_clean_demo"], local)
+        self.assertEqual(["quick_clean_demo", "iter4_prepare",
+                          "iter4_reduce_genre", "iter4_cluster_genre"], local)
         self.assertEqual(SOURCE_MCP, source_for("start_cleaning_task"))
 
     def test_unregistered_source_defaults_local(self):
         self.assertEqual(DEFAULT_SOURCE, source_for("no_such_tool"))
 
     def test_tools_by_source(self):
-        self.assertEqual(("quick_clean_demo",), tools_by_source(SOURCE_LOCAL))
+        self.assertEqual(("quick_clean_demo", "iter4_prepare",
+                          "iter4_reduce_genre", "iter4_cluster_genre"),
+                         tools_by_source(SOURCE_LOCAL))
         self.assertEqual(set(mcp_tools.remote_tool_names()),
                          set(tools_by_source(SOURCE_MCP)))
 

@@ -16,7 +16,7 @@
 import json
 
 from .errors import ModelError, BAD_RESPONSE, MODEL_ERROR
-from .events import TextDelta, ReasoningDelta, ToolCall, StreamEnd
+from .events import TextDelta, ReasoningDelta, ToolCall, StreamEnd, Usage
 
 DONE_SENTINEL = "[DONE]"
 
@@ -30,6 +30,7 @@ class SseStreamParser(object):
         self._tool_order = []
         self._flushed = False
         self._done = False
+        self._usage_sent = False
         self.finish_reason = None
 
     @property
@@ -86,6 +87,18 @@ class SseStreamParser(object):
             raise ModelError(MODEL_ERROR, "网关返回错误：%s" % (message or "未知"),
                              detail=detail)
         events = []
+        usage = obj.get("usage") if isinstance(obj, dict) else None
+        if isinstance(usage, dict) and not self._usage_sent:
+            self._usage_sent = True
+            prompt_details = usage.get("prompt_tokens_details") or {}
+            completion_details = usage.get("completion_tokens_details") or {}
+            events.append(Usage(
+                prompt_tokens=usage.get("prompt_tokens") or 0,
+                completion_tokens=usage.get("completion_tokens") or 0,
+                total_tokens=usage.get("total_tokens"),
+                cached_tokens=prompt_details.get("cached_tokens") or 0,
+                reasoning_tokens=completion_details.get("reasoning_tokens") or 0,
+            ))
         for choice in obj.get("choices") or []:
             delta = choice.get("delta") or {}
             if delta.get("content"):

@@ -1,0 +1,281 @@
+\documentclass[UTF8,fontset=windows]{ctexart}
+\usepackage[a4paper,margin=2.2cm]{geometry}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{longtable}
+\usepackage{hyperref}
+\pagestyle{plain}
+\title{大数据分析第四次作业\\标准模式与 PTC 模式的 Token 对照实验}
+\author{第 47 组\quad 誓死相信软工\\谢苏秦（第 4 节）、李丞渊（第 5 节）、卢忠源（第 6 节）}
+\date{2026 年 12 月 10 日}
+\begin{document}
+\maketitle
+
+\begin{abstract}
+本次实验从降维、聚类两个方向各完成专项与批量任务，在同一模型、同一数据、
+同一任务提示词与同一套单类工具下，分别用标准模式与程序化工具调用（PTC）
+各跑一遍，共 8 组；每组独立重复 3 次（聚类专项 PTC 另加 6 次补充，共 9 次），表中取中位数。Token 数字来自网关真实返回的 usage 字段。结果显示：
+批量任务的 PTC 节省最明显（降维 82.3\%，聚类 66.7\%）；专项任务取决于
+单份报告的大小，降维专项 仍省 29.7\%，聚类专项 反而高 11.0\%。多轮试验中无修复 4/9 次，总 Token 为 3,002--18,589（中位数 3,711；标准模式 3,767）；其中一次无修复仍达 18,589（首版 13,349 字符）。PTC 的收益来自
+“中间结果不进模型上下文”，而不是工具执行本身更快。
+\end{abstract}
+
+\section{实验目的}
+本实验要回答：工具调用与结果回传方式如何影响 Token 消耗？这种影响与任务规模、
+重复程度及中间结果数量有什么关系？我们选择降维与聚类两个方向，分别做专项
+（只处理 Action）与批量（十种类型各一次），并用标准模式与 PTC 各跑一遍。
+
+\section{实验设置}
+\subsection{模型与数据}
+模型为 \texttt{deepseek-v4.1-flash}，通过 opencode-go 网关调用；温度 0；两种模式使用
+同一模型与同一组请求参数。数据为迭代一发布的清洗版 \texttt{ml1m-clean-v1}：
+训练期（$\le$T1，2001-12-31 23:59:59 UTC）评分 972,815 条，纳入画像的用户
+5,987 人；全局划分种子 42，拟合/验证/测试为 3,831/958/1,198 人。
+
+\subsection{两个方向与四个任务}
+作业要求从分类、降维、聚类三个方向中任选两个。本次选\textbf{降维}与
+\textbf{聚类}，分类方向不选；每个方向分专项与批量，共四个任务：
+\begin{itemize}
+\item \textbf{任务 2.1 降维专项}：只处理 Action 偏好用户，做 PCA 降维与选维；
+\item \textbf{任务 2.2 降维批量}：对十种类型各跑一次 2.1 的同一套流程，共十次、每类一份报告；
+\item \textbf{任务 3.1 聚类专项}：只处理 Action 偏好用户，做 K-Means 聚类与选 K；
+\item \textbf{任务 3.2 聚类批量}：对十种类型各跑一次 3.1 的同一套流程，共十次、每类一份报告。
+\end{itemize}
+
+\paragraph{降维任务的口径。}
+18 维用户画像用 PCA 压到候选维数 2/4/6/8/10/12，按“累计解释方差 $\ge$80\%
+且验证近邻保留率 $\ge$80\%”选最小维数，再在测试集复评并抽查 32 人。
+
+\paragraph{聚类任务的口径。}
+在同一份 18 维画像上跑 K-Means（K=2..6，固定参数），用验证集平均轮廓系数选 K，
+在测试集报告轮廓系数、平均平方簇心距离与边界用户核查。
+
+\paragraph{批量任务。}
+把单类流程原样重复十次，覆盖 Action、Adventure、Animation、Comedy、Crime、
+Drama、Horror、Romance、Sci-Fi、Thriller；每类独立筛用户、独立评估，不是把
+十类混在一起算。同一用户可同时落入多个类型。
+
+\subsection{两种模式}
+\textbf{标准模式}：模型直接发起单类工具调用；Harness 执行后把\textbf{完整报告}
+回灌模型，模型再汇总。批量任务由模型发起十次调用，每类一次。
+
+\textbf{PTC 模式}：模型生成一段 Python 程序，通过 \texttt{call\_tool(name, args)}
+调用同一个单类工具；循环调用、字段抽取与统计汇总（计数、平均、筛选有效行）在
+程序里完成，程序只把 \texttt{compact\_report} 的结构化摘要 print 出来，模型只读
+摘要并写最终的中文结论。工具报告是固定字段的 JSON，程序按字段读取，不需要理解
+自然语言。程序在子进程里执行，限制可导入模块与可调用工具，并设超时。
+
+为保证可比性，两种模式使用同一段任务提示词；只有 Harness 系统指令不同
+（标准模式给工具 schema，PTC 模式给“写程序”的约定与工具目录）。每个任务独立
+重复 3 次，聚类专项 PTC 另加 6 次补充；Token 数来自网关真实 usage，不是估算。
+
+\section{任务提示词}
+以下四段提示词在两种模式下完全相同。\par
+\subsection*{降维专项 (Action)（任务 2.1）}
+\begin{quote}\small
+请对 Action 类型的偏好用户执行专项降维评估（任务 2.1）。调用 iter4\_reduce\_genre，genre=Action，读取完整报告，并用中文总结：拟合/验证/测试三组人数、六个候选维数的解释方差与验证保留率、推荐维数与压缩比例、测试保留率与重构 RMSE、验收状态、回退候选数、抽查人数、最差用户及其保留数。
+\end{quote}
+\subsection*{降维批量 (十类)（任务 2.2）}
+\begin{quote}\small
+请对以下十种电影类型依次执行降维评估（任务 2.2）：Action、Adventure、Animation、Comedy、Crime、Drama、Horror、Romance、Sci-Fi、Thriller。每种类型调用一次 iter4\_reduce\_genre，共十次；最后汇总成一张每类一行的表，列出三组人数、推荐维数、压缩比例、测试保留率、重构 RMSE、验收状态、回退候选数、抽查人数、最差用户与保留数，并给出十类的平均保留率与总体结论。
+\end{quote}
+\subsection*{聚类专项 (Action)（任务 3.1）}
+\begin{quote}\small
+请对 Action 类型的偏好用户执行专项聚类评估（任务 3.1）。调用 iter4\_cluster\_genre，genre=Action，读取完整报告，并用中文总结：拟合/验证/测试三组人数、K=2..6 的验证轮廓系数、选定 K、验证与测试平均轮廓系数、平均平方簇心距离、各簇人数与占比、各簇偏好前三个类型、需核查人数、抽查人数、最差抽查用户及其轮廓系数。
+\end{quote}
+\subsection*{聚类批量 (十类)（任务 3.2）}
+\begin{quote}\small
+请对以下十种电影类型依次执行聚类评估（任务 3.2）：Action、Adventure、Animation、Comedy、Crime、Drama、Horror、Romance、Sci-Fi、Thriller。每种类型调用一次 iter4\_cluster\_genre，共十次；最后汇总成一张每类一行的表，列出三组人数、选定 K、验证与测试平均轮廓系数、测试平均平方簇心距离、需核查人数、抽查人数、最差抽查用户及其轮廓系数，并给出总体结论。
+\end{quote}
+
+\section{实验结果}
+8 组实验的 Token 与调用开销见表 1（多轮中位数与范围），PTC 相对标准模式的节省见表 2，
+图 1 为总 Token 对比。\par
+\begin{table}[htbp]
+\centering
+\caption{8 组实验的 Token 与调用开销（多轮试验中位数；范围列为最小--最大）}
+\label{tab:runs}
+\footnotesize
+\begin{tabular}{llrrrrrrrr}
+\toprule
+任务 & 模式 & n & 输入 & 输出 & 总 Token & 范围 & 请求 & 调用 & 耗时(s) \\
+\midrule
+降维专项 (Action) & 标准模式 & 3 & 5,283 & 746 & 6,029 & 5,920--6,324 & 2 & 1 & 11.9 \\
+降维专项 (Action) & PTC 模式 & 3 & 2,303 & 1,788 & 4,237 & 3,244--4,953 & 2 & 1 & 24.4 \\
+降维批量 (十类) & 标准模式 & 3 & 41,199 & 3,348 & 44,547 & 44,168--45,043 & 2 & 10 & 45.7 \\
+降维批量 (十类) & PTC 模式 & 3 & 4,352 & 3,719 & 7,866 & 7,176--8,462 & 3 & 10 & 74.5 \\
+聚类专项 (Action) & 标准模式 & 3 & 3,136 & 637 & 3,767 & 3,757--4,082 & 2 & 1 & 10.8 \\
+聚类专项 (Action) & PTC 模式 & 9 & 2,393 & 1,856 & 4,181 & 3,002--18,589 & 3 & 1 & 27.4 \\
+聚类批量 (十类) & 标准模式 & 3 & 19,905 & 2,814 & 22,719 & 22,595--23,348 & 2 & 10 & 46.7 \\
+聚类批量 (十类) & PTC 模式 & 3 & 4,143 & 3,430 & 7,573 & 7,478--8,198 & 3 & 10 & 103.9 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\caption{PTC 相对标准模式的节省（按多轮总 Token 中位数；聚类专项主表触发修复，补充见 5.2）}
+\label{tab:saving}
+\small
+\begin{tabular}{lrrrr}
+\toprule
+任务 & 标准总 Token & PTC 总 Token & 节省 & 节省率 \\
+\midrule
+降维专项 (Action) & 6,029 & 4,237 & 1,792 & 29.7\% \\
+降维批量 (十类) & 44,547 & 7,866 & 36,681 & 82.3\% \\
+聚类专项 (Action) & 3,767 & 4,181 & -414 & -11.0\% \\
+聚类批量 (十类) & 22,719 & 7,573 & 15,146 & 66.7\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{fig_total_tokens.png}
+\caption{8 组实验的总 Token 中位数（多轮）}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{fig_prompt_completion.png}
+\caption{输入 / 输出 Token 中位数构成（专项为 Action，批量为十类；蓝色标准，橙色 PTC；浅色输入，深色输出）}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{fig_saving.png}
+\caption{各任务 PTC 的 Token 节省率（按中位数；聚类专项为负值，补充见 5.2）}
+\end{figure}
+
+\section{结果分析}
+\subsection{批量任务：PTC 节省最明显}
+降维批量从 44,547 降到 7,866（节省 82.3\%），聚类批量从 22,719
+降到 7,573（节省 66.7\%）。原因很直接：标准模式要把十份完整报告全部
+回灌，第二次模型请求的输入 Token 占了绝大部分；PTC 程序在本地循环十次，
+十份报告只存在程序内存里，回给模型的是一份十行摘要。批量规模越大、单份报告
+越大，这个差距越大。
+
+\newpage
+\subsection{专项任务：取决于单份报告大小}
+降维专项从 6,029 降到 4,237（仍省 29.7\%），因为单份降维报告包含六个
+候选维数、32 人抽查明细，体量较大；聚类专项从 3,767 到 4,181
+（反而高 11.0\%），因为单份聚类报告较小，而 PTC 还要额外生成并回传程序文本，
+代码生成与最终总结的开销超过了“少回灌一份报告”的收益。本次聚类专项的 PTC
+第一版生成了一段很长的通用扫描程序，输出被摘要校验判定不合格后又修复了一次，
+进一步放大了开销；即使没有修复，单类任务写程序的开销也接近甚至超过少回灌一份
+小报告的收益。
+
+\paragraph{补充：无修复重跑。}
+为判断主表聚类专项的负值是否由单次修复造成，我们保持提示词、模型、工具与摘要校验不变，除主表 1 次外又重跑 2 次、追加 6 次，共 9 次。
+共 9 次试验（主表 1 次、重跑 2 次、补充 6 次）。其中无修复 4 次，总 Token 为 3,002--18,589（中位数 3,711）；有修复 5 次，总 Token 为 14,223、4,181、7,462、4,742、4,114。与标准模式 3,767 相比，无修复中位数 略省 1.5\%。原始主表 14,223（节省率 -277.6\%）；主表首次生成 8,528 字符；全部试验首版为 462--13,349 字符；无修复中最高一次为 18,589（首版 13,349 字符）。原始主表 14,223（节省率 -277.6\%）。可见修复不是唯一原因：无修复的试验中也有一次因首版程序达到 13,349 字符而用到 18,589 Token，比主表还高。剔除这次超长程序后，无修复的 3 次总 Token 为 3,002--3,757（中位数 3,665），与标准模式基本持平；单类小报告任务上 PTC 的收益不稳定，根因是模型生成程序长度的波动。（逐次明细见附录 C。）
+
+\subsection{为什么 PTC 能省}
+大模型 API 无状态，每一轮都要把完整对话重新发送。标准模式下，工具结果一旦
+回灌，就会在后续每次模型请求中重复计费；PTC 把循环调用、字段抽取、求和/计数放在程序里，
+这些计算不消耗模型 Token，中间结果也不进入上下文。PTC 省的是“上下文里
+不需要给模型看的东西”，不是工具执行时间。
+
+\section{PTC 适合的任务特点}
+\begin{itemize}
+\item 重复调用多：同一工具对十个类型/十个分区各调一次；
+\item 单次结果大：报告、表格、明细很多，但模型只需要其中几列；
+\item 汇总规则确定：求和、排序、取最大/最小、拼表，不需要模型逐步判断；
+\item 中间结果可丢弃：程序算完即可，不需要模型在下一步引用原始明细。
+\end{itemize}
+反过来，只调一次工具、单份结果很小、或者每一步都要模型根据上一步结果
+临场决定下一步的任务，PTC 的代码生成开销可能盖过节省。
+
+\section{对 Harness 在大数据分析中作用的理解}
+Harness 不只是“把模型接到工具上”的胶水，它决定了模型\textbf{看到什么、看到多少、
+什么时候看到}。在大数据分析里，工具返回的往往是大量中间结果；如果 Harness
+把每一份都塞回上下文，模型会被迫为无关明细反复付费，还容易在长上下文里丢失
+重点。PTC 是一种上下文管理手段：把确定性的循环与聚合交给程序，把模型留在
+“定目标、看摘要、做判断”的位置。它要求 Harness 提供受限执行环境、工具白名单、
+超时与结果校验，否则程序本身就是新的风险入口。
+
+\section{一致性核对与局限}
+未发现不一致。
+\par
+本次 PTC 程序使用 Python 而不是课程示例里的 TypeScript，原因是本仓库的
+Harness 与工具都是 Python；机制相同（模型生成程序、程序组织多次工具调用、
+只回传摘要），但绝对 Token 数不能与 DeepSeek Harness 的结果直接对比。
+另外，模型单次生成长度仍有波动；本报告用多轮中位数并给出范围，批量任务的结论稳定，
+专项任务的差值较小，适合看趋势而不是精确到个位。
+
+\section{复现方法}
+在仓库根执行：
+\begin{verbatim}
+.venv\Scripts\python.exe -m experiments.iter4.run
+.venv\Scripts\python.exe -m experiments.iter4.report
+\end{verbatim}
+单类工具也可以直接跑：
+\begin{verbatim}
+.venv\Scripts\python.exe -m hadoop.iter4.runner prepare
+.venv\Scripts\python.exe -m hadoop.iter4.runner reduce Action
+.venv\Scripts\python.exe -m hadoop.iter4.runner cluster Action
+\end{verbatim}
+
+本次环境：Python 3.14；numpy 2.5.5；scikit-learn 1.10.0；matplotlib 3.11.2；
+XeLaTeX（TeX Live 2026，ctexart，fontset=windows）。
+
+\appendix
+\section{一次 PTC 程序示例}
+以下为本次实验中模型生成的一段 PTC 程序（节选）：
+\begin{verbatim}
+import json
+
+try:
+    report = call_tool("iter4_cluster_genre", {"genre": "Action"})
+    summary = compact_report(report)
+except Exception as e:
+    summary = {"genre": "Action", "error": repr(e)}
+
+print(json.dumps(summary, ensure_ascii=False))
+\end{verbatim}
+
+\newpage
+\section{实验记录字段}
+每组实验在 \texttt{experiments/iter4/runs/} 下留一份 JSON，主要字段如下：
+\begin{table}[H]
+\centering
+\caption{每组 JSON 记录的主要字段}
+\small
+\begin{tabular}{ll}
+\toprule
+字段 & 含义 \\
+\midrule
+\texttt{task / mode} & 任务键与模式（standard / ptc） \\
+\texttt{prompt} & 任务提示词原文 \\
+\texttt{usage} & 输入 / 输出 / 总 Token，含缓存与推理 Token \\
+\texttt{model\_requests} & 模型请求次数 \\
+\texttt{tool\_calls} & 工具名、参数、耗时、结果大小 \\
+\texttt{final} & 模型最终回答 \\
+\texttt{code / summary} & PTC 程序与回传摘要（仅 PTC） \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{聚类专项 PTC 逐次明细}
+\begin{table}[H]
+\centering
+\caption{聚类专项 PTC 全部试验（主表 1 次、重跑 2 次、补充 6 次）}
+\small
+\begin{tabular}{rlrrrrr}
+\toprule
+序号 & 来源 & 修复 & 请求 & 首版字符 & 总 Token & 耗时(s) \\
+\midrule
+1 & 主表 & 1 & 3 & 8,528 & 14,223 & 94.5 \\
+2 & 重跑 & 1 & 3 & 462 & 4,181 & 27.4 \\
+3 & 重跑 & 1 & 3 & 1,601 & 7,462 & 44.2 \\
+4 & 补充 & 0 & 2 & 1,532 & 3,665 & 18.1 \\
+5 & 补充 & 1 & 3 & 535 & 4,742 & 76.9 \\
+6 & 补充 & 1 & 3 & 967 & 4,114 & 22.9 \\
+7 & 补充 & 0 & 2 & 13,349 & 18,589 & 104.0 \\
+8 & 补充 & 0 & 2 & 887 & 3,002 & 14.6 \\
+9 & 补充 & 0 & 2 & 1,501 & 3,757 & 17.7 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\end{document}

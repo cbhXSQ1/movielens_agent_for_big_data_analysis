@@ -366,6 +366,7 @@ class Runtime(object):
             result = graph.invoke(
                 {"messages": messages,
                  "steps": [], "calls": 0, "plan_retries": 0, "final_retries": 0,
+                 "usage": {}, "model_requests": 0,
                  "deadline": deadline, "question": user_message,
                  "conversation_id": conversation_id,
                  "limit_reached": False, "blocked": None, "final": None,
@@ -426,6 +427,7 @@ class Runtime(object):
                 result = await graph.ainvoke(
                     {"messages": messages,
                      "steps": [], "calls": 0, "plan_retries": 0, "final_retries": 0,
+                     "usage": {}, "model_requests": 0,
                      "deadline": deadline, "question": user_message,
                      "conversation_id": conversation_id,
                      "limit_reached": False, "blocked": None, "final": None,
@@ -440,6 +442,79 @@ class Runtime(object):
                     "message": "运行时异常：%s" % exc}, [], publish), publish)
         return self._finalize_turn(conversation_id, self._finish_turn(
             conversation_id, user_node, assistant_node, result, publish), publish)
+
+    # ---------------------------------------------------------------- PTC 模式
+    def run_ptc_turn(self, conversation_id, user_message, provider=None,
+                     tool_backend=None, facts=None, on_event=None, options=None):
+        """跑一轮 **PTC 模式**（迭代四）：模型写程序 → 程序调工具 → 只回摘要。
+
+        与 `run_turn` 共用对话节点、推送流与收尾逻辑；区别只在模型侧：
+        标准模式由模型直接发工具调用，PTC 模式由模型生成程序，程序通过
+        `agent.runtime.ptc.run_ptc` 的受限执行器调用同一批工具。
+        """
+        from .ptc import run_ptc
+
+        publish = self._publisher(conversation_id, on_event)
+        conv = self.store.get_conversation(conversation_id)
+        if conv is None:
+            return self._early_error(conversation_id, {
+                "code": "CONVERSATION_NOT_FOUND",
+                "message": "对话不存在：%s" % conversation_id},
+                reply="", publish=publish)
+        try:
+            active_provider = provider or self._provider_factory()
+        except ModelError as exc:
+            return self._early_error(conversation_id, exc.to_envelope()["error"],
+                                     reply=exc.message, publish=publish)
+
+        thread_id = self._thread_for(conv)
+        user_node, assistant_node = self._open_turn_nodes(
+            conversation_id, conv, user_message, publish, thread_id=thread_id)
+        try:
+            result = run_ptc(active_provider, user_message, options=options)
+        except Exception as exc:                       # 传输/执行异常如实收尾
+            return self._finalize_turn(conversation_id, self._finish_error(
+                conversation_id, assistant_node, {
+                    "code": "PTC_ERROR",
+                    "message": "%s: %s" % (type(exc).__name__, exc)}, [],
+                publish), publish)
+
+        usage = result.get("usage") or {}
+        requests = int(result.get("model_requests") or 0)
+        if not result.get("ok"):
+            return self._finalize_turn(conversation_id, self._finish_error(
+                conversation_id, assistant_node, result.get("error") or {
+                    "code": "PTC_FAILED", "message": "PTC 程序执行失败"}, [],
+                publish, usage=usage, model_requests=requests), publish)
+
+        final_text = result.get("final") or ""
+        for piece in explain.chunk_text(final_text):
+            publish(MESSAGE_DELTA, text=piece, node_id=assistant_node["id"])
+        assistant_node = self.store.update_node(
+            assistant_node["id"], summary=summarize(final_text),
+            content=final_text)
+        self.store.update_conversation(
+            conversation_id, current_node_id=assistant_node["id"])
+        publish(MESSAGE_DONE, node_id=assistant_node["id"], text=final_text)
+        envelope = {
+            "ok": True,
+            "ptc": True,
+            "summary": result.get("summary"),
+            "tool_calls": result.get("tool_calls") or [],
+        }
+        step = {"tool": "iter4_ptc", "ok": True, "summary": "PTC 程序执行完成",
+                "envelope": envelope}
+        return self._finalize_turn(conversation_id, {
+            "ok": True, "engine": "ptc",
+            "conversation_id": conversation_id,
+            "user_node_id": user_node["id"], "node_id": assistant_node["id"],
+            "final": final_text, "reply": final_text, "steps": [step],
+            "task_id": None, "task_started": False, "error": None,
+            "usage": usage, "model_requests": requests,
+            "llm": {"used": True, "steps": [step],
+                    "note": "PTC 程序调用 %d 次工具，只回传摘要"
+                            % len(result.get("tool_calls") or [])},
+        }, publish)
 
     # ---------------------------------------------------------------- 离线直调
     def run_offline(self, conversation_id, tool_name, params=None,
@@ -512,6 +587,7 @@ class Runtime(object):
             result = graph.invoke(
                 {"messages": messages,
                  "steps": [], "calls": 0, "plan_retries": 0, "final_retries": 0,
+                 "usage": {}, "model_requests": 0,
                  "deadline": deadline, "question": interrupt_text,
                  "conversation_id": conversation_id,
                  "limit_reached": False, "blocked": None, "final": None,
@@ -828,18 +904,22 @@ class Runtime(object):
         """
         steps = list(result.get("steps") or [])
         error = result.get("error")
+        usage = result.get("usage") or {}
+        model_requests = int(result.get("model_requests") or 0)
         if error:
             return self._finish_error(conversation_id, assistant_node, error,
-                                      steps, publish)
+                                      steps, publish, usage=usage,
+                                      model_requests=model_requests)
         if result.get("limit_reached"):
             return self._finish_error(conversation_id, assistant_node, {
                 "code": "LOOP_LIMIT",
                 "message": "达到循环上限（步数 %d 或时长 %d 秒）"
-                           % (len(steps), MAX_LOOP_SECONDS)}, steps, publish)
+                           % (len(steps), MAX_LOOP_SECONDS)}, steps, publish,
+                usage=usage, model_requests=model_requests)
         if result.get("blocked"):
             return self._finish_error(conversation_id, assistant_node, {
                 "code": "FABRICATED_NUMBER", "message": result["blocked"]},
-                steps, publish)
+                steps, publish, usage=usage, model_requests=model_requests)
 
         final_text = result.get("final") or ""
         guard_warning = result.get("guard_warning")
@@ -873,12 +953,14 @@ class Runtime(object):
                 "error": None,
                 "guard_warning": guard_warning or None,
                 "guard_spans": guard_spans,
+                "usage": usage,
+                "model_requests": model_requests,
                 # 收尾时 `_finalize_turn` 取出并弹出：图谱产物的来源信封。
                 _KG_ENVELOPES_KEY: envelopes,
                 "llm": {"used": True, "steps": steps, "note": note}}
 
     def _finish_error(self, conversation_id, assistant_node, error, steps=None,
-                      publish=None):
+                      publish=None, usage=None, model_requests=0):
         """错误也把占位助手节点回填成值守内容，并推一条 error 事件。"""
         steps = list(steps or [])
         message = (error or {}).get("message") or "模型未给出有效回答"
@@ -897,6 +979,7 @@ class Runtime(object):
                 "final": None, "reply": message, "steps": steps,
                 "task_id": None, "task_started": False,
                 "error": error,
+                "usage": usage or {}, "model_requests": int(model_requests or 0),
                 "llm": {"used": True, "steps": steps, "note": message}}
 
     def _early_error(self, conversation_id, error, reply=None, publish=None):
@@ -906,4 +989,4 @@ class Runtime(object):
         return {"ok": False, "engine": "llm",
                 "conversation_id": conversation_id, "steps": [],
                 "final": None, "reply": (error or {}).get("message") if reply is None else reply,
-                "error": error}
+                "error": error, "usage": {}, "model_requests": 0}

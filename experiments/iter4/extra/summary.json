@@ -1,0 +1,86 @@
+{
+  "rows": [
+    {
+      "task": "cluster_single",
+      "task_id": "3.1",
+      "mode": "ptc",
+      "ok": true,
+      "prompt_tokens": 1890,
+      "completion_tokens": 1775,
+      "total_tokens": 3665,
+      "model_requests": 2,
+      "tool_calls": 1,
+      "expected_tool_calls": 1,
+      "elapsed_sec": 18.109
+    },
+    {
+      "task": "cluster_single",
+      "task_id": "3.1",
+      "mode": "ptc",
+      "ok": true,
+      "prompt_tokens": 2393,
+      "completion_tokens": 2349,
+      "total_tokens": 4742,
+      "model_requests": 3,
+      "tool_calls": 1,
+      "expected_tool_calls": 1,
+      "elapsed_sec": 76.892
+    },
+    {
+      "task": "cluster_single",
+      "task_id": "3.1",
+      "mode": "ptc",
+      "ok": true,
+      "prompt_tokens": 2530,
+      "completion_tokens": 1584,
+      "total_tokens": 4114,
+      "model_requests": 3,
+      "tool_calls": 1,
+      "expected_tool_calls": 1,
+      "elapsed_sec": 22.883
+    },
+    {
+      "task": "cluster_single",
+      "task_id": "3.1",
+      "mode": "ptc",
+      "ok": true,
+      "prompt_tokens": 5178,
+      "completion_tokens": 13411,
+      "total_tokens": 18589,
+      "model_requests": 2,
+      "tool_calls": 1,
+      "expected_tool_calls": 1,
+      "elapsed_sec": 104.046
+    },
+    {
+      "task": "cluster_single",
+      "task_id": "3.1",
+      "mode": "ptc",
+      "ok": true,
+      "prompt_tokens": 1714,
+      "completion_tokens": 1288,
+      "total_tokens": 3002,
+      "model_requests": 2,
+      "tool_calls": 1,
+      "expected_tool_calls": 1,
+      "elapsed_sec": 14.642
+    },
+    {
+      "task": "cluster_single",
+      "task_id": "3.1",
+      "mode": "ptc",
+      "ok": true,
+      "prompt_tokens": 1901,
+      "completion_tokens": 1856,
+      "total_tokens": 3757,
+      "model_requests": 2,
+      "tool_calls": 1,
+      "expected_tool_calls": 1,
+      "elapsed_sec": 17.704
+    }
+  ],
+  "savings": [],
+  "dry_run": false,
+  "model": "deepseek-v4.1-flash",
+  "elapsed_sec": 254.29
+}

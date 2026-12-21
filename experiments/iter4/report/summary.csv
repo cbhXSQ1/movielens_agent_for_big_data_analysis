@@ -1,0 +1,9 @@
+﻿task,task_id,mode,n,prompt_median,completion_median,total_median,total_min,total_max,requests_median,tool_calls_median,elapsed_median
+reduce_single,2.1,standard,3,5283,746,6029,5920,6324,2,1,11.91
+reduce_single,2.1,ptc,3,2303,1788,4237,3244,4953,2,1,24.43
+reduce_batch,2.2,standard,3,41199,3348,44547,44168,45043,2,10,45.65
+reduce_batch,2.2,ptc,3,4352,3719,7866,7176,8462,3,10,74.55
+cluster_single,3.1,standard,3,3136,637,3767,3757,4082,2,1,10.78
+cluster_single,3.1,ptc,9,2393,1856,4181,3002,18589,3,1,27.4
+cluster_batch,3.2,standard,3,19905,2814,22719,22595,23348,2,10,46.74
+cluster_batch,3.2,ptc,3,4143,3430,7573,7478,8198,3,10,103.94
