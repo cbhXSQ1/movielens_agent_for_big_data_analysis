@@ -45,6 +45,9 @@ HANDLER_MODULES = (
     # 迭代三的知识图谱能力（十一个：构图、状态、版本列表、两项推荐、两项社区、
     # 两项排序、两项查询）。
     "mcpserver.kg",
+    # 程序化工具调用（PTC）：在服务端子进程里运行 Python 程序，经 call_tool 桥
+    # 调用本服务的其他工具，只回传 JSON 摘要。
+    "mcpserver.ptc",
 )
 
 

@@ -70,7 +70,7 @@ class KgServiceTest(unittest.TestCase):
             "get_graph_evidence", "get_graph_subgraph",
         }
         self.assertTrue(expected.issubset(registered))
-        self.assertEqual(len(tools.TOOLS), 41)
+        self.assertEqual(len(tools.TOOLS), 42)
 
     # ---- 八项分析经分派层 ----
 

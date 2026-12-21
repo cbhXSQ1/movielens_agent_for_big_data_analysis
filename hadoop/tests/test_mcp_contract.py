@@ -45,6 +45,7 @@ EXPECTED_TOOLS = (
     "get_graph_evidence", "get_graph_subgraph",
     "describe_capabilities", "wait_for_task",
     "cancel_task", "get_scheduler_state", "health_check",
+    "ptc_run_program",
 )
 
 

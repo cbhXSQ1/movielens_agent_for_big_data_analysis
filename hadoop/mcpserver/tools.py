@@ -651,6 +651,29 @@ TOOLS = (
         "long_running": False,
         "estimated_seconds": 1,
     },
+
+    # ---- 程序化工具调用（PTC）：在虚拟机内运行一段 Python 程序 ----
+    {
+        "name": "ptc_run_program",
+        "title": "运行 PTC 程序",
+        "description": (
+            "在 Hadoop 虚拟机内运行一段 PTC（Programmatic Tool Calling）Python 程序。"
+            "程序里通过 call_tool(name, args) 调用本服务的其他 Hadoop 工具（不能递归调用本工具），"
+            "可完成循环、筛选与汇总；仅允许导入 json/math/statistics/collections/itertools。"
+            "程序最后必须 print 一个 JSON 对象或数组作为摘要，本工具只返回该摘要与调用轨迹，"
+            "不回传中间完整结果。"),
+        "params": (
+            _p("code", PARAM_STRING,
+               "PTC Python 程序。通过 call_tool(name, args) 调用 Hadoop 工具，"
+               "最后用 print(json.dumps(summary, ensure_ascii=False)) 输出 JSON 摘要。",
+               required=True),
+            _p("timeout_sec", PARAM_INT, "程序运行超时秒数，超时会终止子进程。",
+               default=300, minimum=1, maximum=900),
+        ),
+        "read_only": False,
+        "long_running": True,
+        "estimated_seconds": 300,
+    },
 )
 
 #: 名称 → 条目，便于按名称取参数定义。

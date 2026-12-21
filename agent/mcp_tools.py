@@ -564,7 +564,23 @@ REMOTE_TOOL_SPECS = {
                    default=1, minimum=0, maximum=500),
             _param("kg_version", PARAM_STRING,
                    "图谱版本编号，形如 kg-20261201-120000-a1b2。缺省取最近一次通过校验的版本。"),
-        ), False, 2),}
+        ), False, 2),
+
+    # ---- 程序化工具调用（PTC）：在 Hadoop VM 内执行 Python 程序 ----
+    "ptc_run_program": _tool(
+        "ptc_run_program",
+        "在 Hadoop 虚拟机内运行一段 PTC（程序化工具调用）Python 程序，程序通过 "
+        "call_tool(name, args) 调用远端其它工具，只返回程序最后打印的 JSON 摘要。",
+        (
+            _param("code", PARAM_STRING,
+                   "PTC Python 程序源码。程序里通过 call_tool(工具名, 参数字典) "
+                   "调用工具，最后 print(json.dumps(summary, ensure_ascii=False))。",
+                   required=True),
+            _param("timeout_sec", PARAM_INT,
+                   "程序执行超时时间（秒）。缺省 300，最小 1，最大 900。",
+                   default=300, minimum=1, maximum=900),
+        ), True, 300),
+}
 
 #: 本机专属能力（不来自远端）：只有快速演示清洗。
 LOCAL_ONLY_TOOLS = ("quick_clean_demo",)

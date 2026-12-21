@@ -134,12 +134,17 @@ class TestBackendAbstraction(unittest.TestCase):
         # 共享能力全部 source=mcp：默认路由后端把它们交给 MCP 后端；
         # 本机只留快速演示（quick_clean_demo），仍走本地后端。
         backend = build_tool_backend()
+        for name in tool_specs.tool_names():
+            if tool_specs.source_for(name) == tool_specs.SOURCE_MCP:
+                self.assertIs(backend.backend_for(name),
+                              backend.mcp_backend, name)
+            else:
+                self.assertIs(backend.backend_for(name),
+                              backend.local_backend, name)
         self.assertIs(backend.backend_for("quick_clean_demo"),
                       backend.local_backend)
-        for name in tool_specs.tool_names():
-            if name == "quick_clean_demo":
-                continue
-            self.assertIs(backend.backend_for(name), backend.mcp_backend, name)
+        self.assertIs(backend.backend_for("ptc_run_program"),
+                      backend.mcp_backend)
 
 
 # ---------------------------------------------------------------------------

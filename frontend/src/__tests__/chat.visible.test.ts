@@ -127,6 +127,34 @@ describe('chat · 可见路径（visibleMessages）', () => {
     expect(chat.artifactIdsFor(4)).toEqual(['a2', 'legacy'])
   })
 
+  it('loadHistory 把历史消息里的 ptc 映射到助手消息（缺席则不带）', async () => {
+    const ptc = {
+      code: 'result = 1',
+      summary: { rows: 3 },
+      tool_calls: [{ name: 'iter4_reduce_genre', ok: true, elapsed_sec: 0.4, result_bytes: 120 }],
+      usage: { total_tokens: 42 },
+      model_requests: 1,
+      repairs: 0,
+    }
+    api.listMessages.mockResolvedValue({
+      ok: true,
+      conversation_id: 'c1',
+      messages: [
+        { node_id: 1, parent_id: null, role: 'user', content: 'q1', created_at: 1, seq: 1 },
+        { node_id: 2, parent_id: 1, role: 'assistant', content: 'a1', created_at: 2, seq: 2, ptc },
+        { node_id: 3, parent_id: 2, role: 'user', content: 'q2', created_at: 3, seq: 3 },
+        { node_id: 4, parent_id: 3, role: 'assistant', content: 'a2', created_at: 4, seq: 4 },
+      ],
+    })
+    const chat = useChatStore()
+
+    await chat.loadHistory('c1')
+
+    expect(chat.messagesByNode[2].ptc).toEqual(ptc)
+    expect(chat.messagesByNode[4].ptc).toBeUndefined()
+    expect(chat.messagesByNode[1].ptc).toBeUndefined()
+  })
+
   it('当前节点不在节点表内时回落全部（容错，不空白）', () => {
     const chat = useChatStore()
     seedChain(chat)

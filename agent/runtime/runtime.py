@@ -452,7 +452,8 @@ class Runtime(object):
         标准模式由模型直接发工具调用，PTC 模式由模型生成程序，程序通过
         `agent.runtime.ptc.run_ptc` 的受限执行器调用同一批工具。
         """
-        from .ptc import run_ptc, valid_summary
+        from .. import tool_policy, tool_specs
+        from .ptc import generic_valid_summary, run_ptc
 
         publish = self._publisher(conversation_id, on_event)
         conv = self.store.get_conversation(conversation_id)
@@ -470,10 +471,42 @@ class Runtime(object):
         thread_id = self._thread_for(conv)
         user_node, assistant_node = self._open_turn_nodes(
             conversation_id, conv, user_message, publish, thread_id=thread_id)
+        backend = self._wrap_backend(tool_backend or self._tool_backend,
+                                     conversation_id)
+        if facts is None:
+            facts = self._facts(conversation_id)
+        all_tools = list(tool_specs.tool_names())
+
+        def _execute(name, args):
+            why = tool_policy.check_call(name, facts)
+            if not why[0]:
+                return {"ok": False, "error": {
+                    "code": "POLICY_REJECTED", "message": why[1]}}
+            spec = tool_specs.schema_for(name)
+            if spec is None:
+                return {"ok": False, "error": {
+                    "code": "USAGE",
+                    "message": "未注册工具：%s" % name}}
+            raw_args = dict(args) if isinstance(args, dict) else {}
+            if tool_specs.source_for(name) == tool_specs.SOURCE_LOCAL:
+                # 本机直调只传 schema 声明过的参数（与 LocalToolBackend 同约定）；
+                # 远端 MCP 工具参数原样透传，由远端按自己的 schema 校验，
+                # 避免 Agent 本地旧表漏掉远端新增参数。
+                props = (spec.get("parameters") or {}).get("properties") or {}
+                raw_args = {key: value for key, value in raw_args.items()
+                            if key in props and value is not None}
+            ok, envelope = backend.execute(name, raw_args)
+            if isinstance(envelope, dict):
+                return envelope
+            return {"ok": bool(ok), "result": envelope}
+
         try:
-            result = run_ptc(active_provider, user_message, options=options,
-                             summary_validator=valid_summary)
+            result = run_ptc(
+                active_provider, user_message, options=options,
+                summary_validator=generic_valid_summary,
+                tool_names=all_tools, tool_executor=_execute)
         except Exception as exc:                       # 传输/执行异常如实收尾
+            self._drop_ptc(conversation_id, assistant_node["id"])
             return self._finalize_turn(conversation_id, self._finish_error(
                 conversation_id, assistant_node, {
                     "code": "PTC_ERROR",
@@ -483,6 +516,7 @@ class Runtime(object):
         usage = result.get("usage") or {}
         requests = int(result.get("model_requests") or 0)
         if not result.get("ok"):
+            self._drop_ptc(conversation_id, assistant_node["id"])
             return self._finalize_turn(conversation_id, self._finish_error(
                 conversation_id, assistant_node, result.get("error") or {
                     "code": "PTC_FAILED", "message": "PTC 程序执行失败"}, [],
@@ -497,14 +531,31 @@ class Runtime(object):
         self.store.update_conversation(
             conversation_id, current_node_id=assistant_node["id"])
         publish(MESSAGE_DONE, node_id=assistant_node["id"], text=final_text)
+        tool_calls = result.get("tool_calls") or []
+        repairs = sum(1 for item in (result.get("trace") or [])
+                      if isinstance(item, dict) and item.get("phase") == "repair")
+        ptc_info = {
+            "code": result.get("code") or "",
+            "summary": result.get("summary"),
+            "tool_calls": tool_calls,
+            "usage": usage,
+            "model_requests": requests,
+            "repairs": repairs,
+            "trace": result.get("trace") or [],
+        }
         envelope = {
             "ok": True,
             "ptc": True,
             "summary": result.get("summary"),
-            "tool_calls": result.get("tool_calls") or [],
+            "tool_calls": tool_calls,
+            "code": result.get("code") or "",
+            "usage": usage,
+            "model_requests": requests,
+            "repairs": repairs,
         }
-        step = {"tool": "iter4_ptc", "ok": True, "summary": "PTC 程序执行完成",
+        step = {"tool": "ptc", "ok": True, "summary": "PTC 程序执行完成",
                 "envelope": envelope}
+        self._store_ptc(conversation_id, assistant_node["id"], ptc_info)
         return self._finalize_turn(conversation_id, {
             "ok": True, "engine": "ptc",
             "conversation_id": conversation_id,
@@ -512,9 +563,10 @@ class Runtime(object):
             "final": final_text, "reply": final_text, "steps": [step],
             "task_id": None, "task_started": False, "error": None,
             "usage": usage, "model_requests": requests,
+            "ptc": ptc_info,
             "llm": {"used": True, "steps": [step],
                     "note": "PTC 程序调用 %d 次工具，只回传摘要"
-                            % len(result.get("tool_calls") or [])},
+                            % len(tool_calls)},
         }, publish)
 
     # ---------------------------------------------------------------- 离线直调
@@ -668,6 +720,44 @@ class Runtime(object):
     def poll_long_tasks(self, probe, provider=None, facts=None):
         """周期巡检执行侧终态并唤醒续写（阶段 4 T4.2 的完成检测）。"""
         return self.long_tasks.poll(probe, provider=provider, facts=facts)
+
+    # ---------------------------------------------------------------- PTC 元数据
+    def _ptc_map(self, conversation_id):
+        """取对话上下文里的 ptc_by_node；损坏/非字典时按空表处理。"""
+        conv = self.store.get_conversation(conversation_id) or {}
+        raw = (conv.get("context") or {}).get("ptc_by_node")
+        return dict(raw) if isinstance(raw, dict) else {}
+
+    @staticmethod
+    def _ptc_key_order(key):
+        try:
+            return (0, int(str(key)))
+        except (TypeError, ValueError):
+            return (1, str(key))
+
+    def _store_ptc(self, conversation_id, node_id, info):
+        """把 PTC 结果挂到对应助手节点（上下文持久化，刷新/重载可恢复）。"""
+        try:
+            ptc_map = self._ptc_map(conversation_id)
+            ptc_map[str(node_id)] = info
+            if len(ptc_map) > 50:
+                for key in sorted(ptc_map, key=self._ptc_key_order)[:-50]:
+                    ptc_map.pop(key, None)
+            self.store.update_context(conversation_id,
+                                      {"ptc_by_node": ptc_map})
+        except Exception:
+            pass
+
+    def _drop_ptc(self, conversation_id, node_id):
+        """错误路径清掉该节点可能残留的 PTC 结果（正常不存在，防御性）。"""
+        try:
+            ptc_map = self._ptc_map(conversation_id)
+            if str(node_id) in ptc_map:
+                ptc_map.pop(str(node_id), None)
+                self.store.update_context(conversation_id,
+                                          {"ptc_by_node": ptc_map})
+        except Exception:
+            pass
 
     # ---------------------------------------------------------------- 内部
     def _wrap_backend(self, backend, conversation_id):

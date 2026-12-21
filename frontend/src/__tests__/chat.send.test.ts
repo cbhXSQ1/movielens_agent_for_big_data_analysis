@@ -76,3 +76,60 @@ describe('chat.send · LLM 配置随请求生效', () => {
     expect(payloadDefault).toEqual({ text: 'hi' })
   })
 })
+
+describe('chat.send · PTC 回合详情挂到助手消息', () => {
+  const ptc = {
+    code: 'print(1)',
+    summary: { ok: true },
+    tool_calls: [
+      { name: 'iter4_reduce_genre', args: { genre: 'Action' }, ok: true, elapsed_sec: 1.2, result_bytes: 900 },
+    ],
+    usage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 },
+    model_requests: 1,
+    repairs: 0,
+    trace: [{ phase: 'codegen', attempt: 0, usage: { total_tokens: 15 }, chars: 8 }],
+  }
+
+  it('envelope.ptc + node_id 时创建助手消息并附上 ptc', async () => {
+    api.sendByMode.mockResolvedValue({
+      ok: true,
+      engine: 'ptc',
+      mode: 'ptc',
+      conversation_id: 'c1',
+      user_node_id: 1,
+      node_id: 2,
+      final: '完成',
+      ptc,
+    })
+    const chat = useChatStore()
+    await chat.send('c1', 'ptc', { text: '分析 Action' })
+
+    const assistant = chat.messagesByNode[2]
+    expect(assistant).toBeTruthy()
+    expect(assistant.role).toBe('assistant')
+    expect(assistant.ptc).toEqual(ptc)
+    expect(chat.messagesByNode[1].text).toBe('分析 Action')
+  })
+
+  it('无 ptc 或 node_id 缺失时保持既有行为，不创建多余消息', async () => {
+    api.sendByMode.mockResolvedValue({
+      ok: true,
+      engine: 'llm',
+      conversation_id: 'c1',
+      node_id: 5,
+      final: '普通回答',
+    })
+    const chat = useChatStore()
+    await chat.send('c1', 'llm', { text: '你好' })
+    expect(chat.messagesByNode[5]).toBeUndefined()
+
+    api.sendByMode.mockResolvedValue({
+      ok: true,
+      engine: 'ptc',
+      conversation_id: 'c1',
+      ptc,
+    })
+    await chat.send('c1', 'ptc', { text: '没有节点' })
+    expect(chat.messages).toHaveLength(0)
+  })
+})

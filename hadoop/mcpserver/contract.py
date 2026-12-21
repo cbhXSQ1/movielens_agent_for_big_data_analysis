@@ -141,6 +141,13 @@ CODE_ABORTED = "ABORTED"
 # 与 FILE_NOT_FOUND 区分开 —— 一个说"没有"，一个说"有但用不了"，补救办法不同。
 CODE_PRODUCT_INVALID = "PRODUCT_INVALID"
 
+# 程序化工具调用（加性新增）：在服务端执行一段 PTC Python 程序。
+# 超时与程序自身失败各自成码：前者是"跑太久被终止"，后者是"程序写错/用了不允许的能力"，
+# 补救办法不同，不能压成同一个笼统错误。
+CODE_PTC_TIMEOUT = "PTC_TIMEOUT"
+CODE_PTC_PROGRAM_FAILED = "PTC_PROGRAM_FAILED"
+CODE_PTC_NO_SUMMARY = "PTC_NO_SUMMARY"
+
 # 本端内部错误（加性新增）：处理过程中出现未预期的异常。**不掩盖** —— 说明里
 # 带上异常类型与信息，便于排障；绝不因此返回半份业务结果。
 CODE_INTERNAL_ERROR = "INTERNAL_ERROR"
@@ -175,6 +182,9 @@ STRUCTURED_ERROR_CODES = (
     CODE_SCHEME_EXISTS,
     CODE_MODEL_NOT_FOUND,
     CODE_PRODUCT_INVALID,
+    CODE_PTC_TIMEOUT,
+    CODE_PTC_PROGRAM_FAILED,
+    CODE_PTC_NO_SUMMARY,
     CODE_INTERNAL_ERROR,
     CODE_UNAUTHORIZED,
     CODE_FORBIDDEN_HOST,

@@ -21,6 +21,7 @@ import type {
   NodeAddedData,
   NodeId,
   NodeRole,
+  PtcInfo,
   ReasoningEffort,
   RoundEnvelope,
   TreeNode,
@@ -43,6 +44,8 @@ export interface ChatMessage {
   error: ErrorEnvelope | null
   warning?: string | null
   warningSpans?: GuardSpan[]
+  /** 迭代四：PTC 回合详情（仅助手消息可能有）。 */
+  ptc?: PtcInfo | null
 }
 
 export interface SendChatPayload {
@@ -341,6 +344,10 @@ export const useChatStore = defineStore('chat', () => {
           envelope.guard_spans ?? [],
         )
       }
+      if (envelope.ptc && envelope.node_id !== undefined) {
+        const assistant = ensure(envelope.node_id, 'assistant')
+        assistant.ptc = envelope.ptc
+      }
       return envelope
     } finally {
       sending.value = false
@@ -380,6 +387,7 @@ export const useChatStore = defineStore('chat', () => {
         parent_id: it.parent_id ?? null,
         created_at: it.created_at ?? null,
         error: null,
+        ...(it.ptc ? { ptc: it.ptc } : {}),
       }
       ord.push(it.node_id)
       nodeList.push({

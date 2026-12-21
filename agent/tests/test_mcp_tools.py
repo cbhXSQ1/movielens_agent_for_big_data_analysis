@@ -19,14 +19,14 @@ from agent import tool_specs, mcp_tools  # noqa: E402
 
 class TestRemoteToolSpecs(unittest.TestCase):
     def test_remote_tool_count_and_source(self):
-        self.assertEqual(41, len(mcp_tools.REMOTE_TOOL_SPECS))
+        self.assertEqual(42, len(mcp_tools.REMOTE_TOOL_SPECS))
         for name, spec in mcp_tools.REMOTE_TOOL_SPECS.items():
             with self.subTest(tool=name):
                 self.assertEqual("mcp", spec["source"])
                 self.assertEqual(name, spec["name"])
 
     def test_remote_tool_names(self):
-        self.assertEqual(41, len(mcp_tools.remote_tool_names()))
+        self.assertEqual(42, len(mcp_tools.remote_tool_names()))
         self.assertEqual(tuple(mcp_tools.REMOTE_TOOL_SPECS.keys()),
                          mcp_tools.remote_tool_names())
 
@@ -63,6 +63,20 @@ class TestRemoteToolSpecs(unittest.TestCase):
         props = spec["parameters"]["properties"]
         self.assertEqual("string", props["name"]["type"])
 
+    def test_ptc_run_program_schema(self):
+        spec = mcp_tools.REMOTE_TOOL_SPECS["ptc_run_program"]
+        self.assertEqual("mcp", spec["source"])
+        params = spec["parameters"]
+        self.assertEqual(["code"], params["required"])
+        props = params["properties"]
+        self.assertEqual("string", props["code"]["type"])
+        self.assertEqual("integer", props["timeout_sec"]["type"])
+        self.assertEqual(300, props["timeout_sec"]["default"])
+        self.assertEqual(1, props["timeout_sec"]["minimum"])
+        self.assertEqual(900, props["timeout_sec"]["maximum"])
+        self.assertNotIn("timeout_sec", params["required"])
+        self.assertEqual("mcp", tool_specs.source_for("ptc_run_program"))
+
 
 class TestLocalOnly(unittest.TestCase):
     def test_local_only_is_quick_demo(self):
@@ -74,10 +88,11 @@ class TestLocalOnly(unittest.TestCase):
         self.assertEqual("mcp", tool_specs.source_for("score_task"))
         self.assertEqual("local", tool_specs.source_for("quick_clean_demo"))
 
-    def test_only_quick_demo_is_local(self):
+    def test_only_quick_demo_and_iter4_are_local(self):
         local = [n for n in tool_specs.tool_names()
                  if tool_specs.source_for(n) == "local"]
-        self.assertEqual(["quick_clean_demo"], local)
+        self.assertEqual(["quick_clean_demo", "iter4_prepare",
+                          "iter4_reduce_genre", "iter4_cluster_genre"], local)
 
 
 class TestParamAlignment(unittest.TestCase):

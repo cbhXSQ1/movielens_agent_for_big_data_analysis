@@ -90,6 +90,8 @@ POLICY = {
     "iter4_prepare": {},
     "iter4_reduce_genre": {},
     "iter4_cluster_genre": {},
+    # PTC 远端程序执行：不占本地任务锁、不是只读（程序内部调用的工具各自过策略）。
+    "ptc_run_program": {},
 }
 
 #: v1.1 预留位（当前已空：两项已于 2026-09-30 转正）

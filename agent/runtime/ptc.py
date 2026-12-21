@@ -16,6 +16,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
@@ -58,6 +59,73 @@ print(json.dumps(compact_report(report), ensure_ascii=False))
 批量任务在此基础上加循环即可。
 """
 
+GENERIC_PTC_SYSTEM = """你是数据分析 Agent 的 PTC（Programmatic Tool Calling）执行器。
+你可以写一段 Python 程序，通过 call_tool(name, args) 调用工具，由程序完成循环、筛选与汇总。
+
+可用工具（只能调用这些）：
+__CATALOG__
+
+程序环境提供：call_tool(name, args)、compact_report(report)、json、math、statistics、collections、itertools。
+其中 compact_report(report) 只对迭代四降维/聚类的完整报告做字段摘要；其他工具直接返回原结果。
+
+要求：
+1. 只输出一个 ```python 代码块，不要输出代码块以外的文字；
+2. 只能通过 call_tool 调用上面列出的工具；
+3. 批量任务用循环逐项调用；单项失败记录 error 后继续下一项；
+4. 程序最后用 print(json.dumps(summary, ensure_ascii=False)) 输出汇总；
+5. 汇总只保留任务需要的字段，总长度控制在 6000 字符内，不要把完整长报告/大表原样回传；
+6. 如果工具返回长列表，先在程序里过滤、排序、取前若干条再 print。
+"""
+
+
+def _tool_catalog(names):
+    """把工具名列表压成紧凑目录（只列已注册工具，截断过长描述）。"""
+    from .. import tool_specs
+    lines = []
+    seen = set()
+    for name in names or ():
+        if not isinstance(name, str) or name in seen:
+            continue
+        seen.add(name)
+        spec = tool_specs.schema_for(name)
+        if not spec:
+            continue
+        params = (spec.get("parameters") or {}).get("properties") or {}
+        required = set((spec.get("parameters") or {}).get("required") or ())
+        parts = []
+        for key, value in params.items():
+            sig = "%s%s: %s" % (key, "*" if key in required else "",
+                                (value.get("type") or "any"))
+            parts.append(sig)
+        desc = " ".join(str(spec.get("description") or "").split())
+        if len(desc) > 200:
+            desc = desc[:200] + "…"
+        lines.append("- %s(%s)：%s" % (name, ", ".join(parts), desc))
+    return "\n".join(lines)
+
+
+def ptc_system_prompt(tool_names):
+    """所有工具共用的通用 PTC 系统提示（目录覆盖全部已注册工具）。"""
+    return GENERIC_PTC_SYSTEM.replace("__CATALOG__", _tool_catalog(tool_names))
+
+
+def generic_valid_summary(summary):
+    """通用摘要校验：必须是非空 JSON 对象/数组且不超过 8000 字符。
+
+    只校验形状与大小（不锁死某个业务的字段）；业务级严格校验由调用方
+    自行传入 summary_validator（如迭代四对照实验的 _valid_summary）。
+    """
+    if not isinstance(summary, (dict, list)):
+        return False
+    if not summary:
+        return False
+    try:
+        size = len(json.dumps(summary, ensure_ascii=False, default=str))
+    except Exception:
+        return False
+    return size <= 8000
+
+
 _SAFE_BUILTINS = {
     "abs": abs, "all": all, "any": any, "bool": bool, "dict": dict,
     "enumerate": enumerate, "filter": filter, "float": float, "int": int,
@@ -69,6 +137,10 @@ _SAFE_BUILTINS = {
 }
 
 _WORKER = r'''# -*- coding: utf-8 -*-
+import collections
+import contextlib
+import io
+import itertools
 import json
 import math
 import os
@@ -76,43 +148,59 @@ import statistics
 import sys
 import traceback
 
-import collections
-import itertools
-
 try:
+    sys.stdin.reconfigure(encoding="utf-8")
     sys.stdout.reconfigure(encoding="utf-8")
     sys.stderr.reconfigure(encoding="utf-8")
 except Exception:
     pass
 
-repo = os.environ.get("PTC_REPO_ROOT")
-if repo and repo not in sys.path:
-    sys.path.insert(0, repo)
-from hadoop.iter4 import tasks
+_REAL_OUT = sys.stdout
+_REAL_IN = sys.stdin
+_CALL_ID = 0
+_REPO = os.environ.get("PTC_REPO_ROOT")
+if _REPO and _REPO not in sys.path:
+    sys.path.insert(0, _REPO)
 
-CALLS = []
-ALLOWED = set(tasks.TOOL_NAMES)
+
+def _send(msg):
+    _REAL_OUT.write(json.dumps(msg, ensure_ascii=False) + "\n")
+    _REAL_OUT.flush()
+
+
+def _recv():
+    line = _REAL_IN.readline()
+    if not line:
+        raise RuntimeError("PTC 父进程连接已断开")
+    return json.loads(line)
 
 
 def call_tool(name, args=None):
-    if name not in ALLOWED:
-        return {"ok": False, "error": {"code": "USAGE",
-                                       "message": "PTC 不允许调用工具：%s" % name}}
-    args = dict(args or {})
-    started = __import__("time").time()
-    result = tasks.run_tool(name, args)
-    CALLS.append({
-        "name": name,
-        "args": args,
-        "ok": bool(isinstance(result, dict) and result.get("ok")),
-        "elapsed_sec": round(__import__("time").time() - started, 3),
-        "result_bytes": len(json.dumps(result, ensure_ascii=False, default=str)),
-    })
-    return result
+    global _CALL_ID
+    if not isinstance(name, str) or not name:
+        raise ValueError("工具名必须是非空字符串")
+    if args is None:
+        args = {}
+    if not isinstance(args, dict):
+        raise TypeError("工具参数必须是 dict")
+    _CALL_ID += 1
+    call_id = _CALL_ID
+    _send({"type": "call", "id": call_id, "name": name, "args": args})
+    resp = _recv()
+    if (not isinstance(resp, dict) or resp.get("type") != "result"
+            or resp.get("id") != call_id):
+        raise RuntimeError("PTC 工具桥返回了非法响应")
+    return resp.get("result")
 
 
 def compact_report(report):
-    return tasks.compact(report)
+    if isinstance(report, dict) and report.get("task") in ("2.1", "3.1"):
+        try:
+            from hadoop.iter4 import tasks
+            return tasks.compact(report)
+        except Exception:
+            return report
+    return report
 
 
 SAFE_BUILTINS = __SAFE_BUILTINS__
@@ -134,18 +222,23 @@ env = {"__builtins__": SAFE_BUILTINS, "call_tool": call_tool,
        "json": json, "math": math, "statistics": statistics,
        "collections": collections, "itertools": itertools,
        "__name__": "__ptc__"}
-status = 0
+out_buf = io.StringIO()
+err_buf = io.StringIO()
+ok = True
 try:
-    exec(compile(code, code_path, "exec"), env)
+    with contextlib.redirect_stdout(out_buf), contextlib.redirect_stderr(err_buf):
+        exec(compile(code, code_path, "exec"), env)
 except Exception:
-    traceback.print_exc()
-    status = 1
-finally:
-    with open(os.path.join(os.path.dirname(code_path), "calls.json"),
-              "w", encoding="utf-8") as fh:
-        json.dump(CALLS, fh, ensure_ascii=False)
-sys.exit(status)
+    ok = False
+    err_buf.write(traceback.format_exc())
+try:
+    _send({"type": "done", "ok": ok, "stdout": out_buf.getvalue(),
+           "stderr": err_buf.getvalue()})
+except Exception:
+    pass
+sys.exit(0 if ok else 1)
 '''
+
 
 
 def _safe_builtins_repr():
@@ -228,8 +321,26 @@ def valid_summary(summary):
     return True
 
 
-def run_program(code, timeout=900, workdir=None):
-    """在子进程里执行 PTC 程序，返回 {ok, summary, calls, stdout, stderr, ...}。"""
+def _default_iter4_executor():
+    from hadoop.iter4 import tasks
+    allowed = set(tasks.TOOL_NAMES)
+
+    def _execute(name, args):
+        if name not in allowed:
+            return {"ok": False, "error": {
+                "code": "USAGE",
+                "message": "PTC 不允许调用工具：%s" % name}}
+        return tasks.run_tool(name, args)
+
+    return _execute
+
+
+def run_program(code, timeout=900, workdir=None, tool_executor=None):
+    """在子进程里执行 PTC 程序，返回 {ok, summary, calls, stdout, stderr, ...}。
+
+    `tool_executor(name, args) -> envelope` 由父进程提供；程序通过 stdin/stdout
+    的 JSON 行协议请求父进程调用工具，因此可复用 Agent 的本地/MCP 后端与策略层。
+    """
     if not (code or "").strip():
         return {"ok": False, "summary": None, "calls": [],
                 "stdout": "", "stderr": "空程序", "error": "EMPTY_PROGRAM"}
@@ -242,44 +353,136 @@ def run_program(code, timeout=900, workdir=None):
     with open(worker_path, "w", encoding="utf-8") as fh:
         fh.write(_WORKER)
 
+    if tool_executor is None:
+        tool_executor = _default_iter4_executor()
+
     env = dict(os.environ)
     env["PTC_REPO_ROOT"] = _REPO_ROOT
     env["PYTHONIOENCODING"] = "utf-8"
     started = time.time()
+    calls = []
+    timed_out = {"flag": False}
     try:
-        proc = subprocess.run([sys.executable, worker_path, program_path],
-                              cwd=workdir, env=env, capture_output=True,
-                              timeout=timeout)
-        stdout = proc.stdout.decode("utf-8", "replace")
-        stderr = proc.stderr.decode("utf-8", "replace")
-        returncode = proc.returncode
-    except subprocess.TimeoutExpired as exc:
-        stdout = (exc.stdout or b"").decode("utf-8", "replace") if exc.stdout else ""
-        stderr = (exc.stderr or b"").decode("utf-8", "replace") if exc.stderr else ""
+        proc = subprocess.Popen(
+            [sys.executable, worker_path, program_path],
+            cwd=workdir, env=env,
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE, text=True, encoding="utf-8",
+            errors="replace")
+    except Exception as exc:
         return {"ok": False, "summary": None, "calls": [],
-                "stdout": stdout[-4000:], "stderr": (stderr + "\n程序超时")[-4000:],
+                "stdout": "", "stderr": str(exc)[-2000:],
+                "elapsed_sec": round(time.time() - started, 3),
+                "error": "SPAWN_FAILED", "workdir": workdir}
+
+    def _kill():
+        timed_out["flag"] = True
+        try:
+            proc.kill()
+        except Exception:
+            pass
+
+    timer = threading.Timer(timeout, _kill)
+    timer.daemon = True
+    timer.start()
+    done_msg = None
+    stderr_tail = ""
+    try:
+        while True:
+            line = proc.stdout.readline()
+            if not line:
+                break
+            try:
+                msg = json.loads(line)
+            except ValueError:
+                continue
+            if not isinstance(msg, dict):
+                continue
+            if msg.get("type") == "call":
+                name = msg.get("name")
+                args = msg.get("args")
+                if not isinstance(args, dict):
+                    args = {}
+                call_started = time.time()
+                try:
+                    result = tool_executor(name, args)
+                    if not isinstance(result, dict):
+                        result = {"ok": bool(result), "result": result}
+                except Exception as exc:
+                    result = {"ok": False, "error": {
+                        "code": "TOOL_ERROR",
+                        "message": "%s: %s" % (type(exc).__name__, exc)}}
+                calls.append({
+                    "name": name,
+                    "args": args,
+                    "ok": bool(result.get("ok")),
+                    "elapsed_sec": round(time.time() - call_started, 3),
+                    "result_bytes": len(json.dumps(
+                        result, ensure_ascii=False, default=str)),
+                })
+                try:
+                    line_out = json.dumps(
+                        {"type": "result", "id": msg.get("id"),
+                         "result": result}, ensure_ascii=False, default=str)
+                except Exception as exc:               # 结果无法序列化：回结构化错误
+                    line_out = json.dumps({
+                        "type": "result", "id": msg.get("id"),
+                        "result": {"ok": False, "error": {
+                            "code": "TOOL_ERROR",
+                            "message": "工具结果无法序列化：%s: %s"
+                                       % (type(exc).__name__, exc)}}},
+                        ensure_ascii=False)
+                try:
+                    proc.stdin.write(line_out + "\n")
+                    proc.stdin.flush()
+                except Exception:
+                    break
+            elif msg.get("type") == "done":
+                done_msg = msg
+                break
+        try:
+            proc.stdin.close()
+        except Exception:
+            pass
+        try:
+            proc.wait(timeout=10)
+        except Exception:
+            try:
+                proc.kill()
+            except Exception:
+                pass
+        try:
+            stderr_tail = (proc.stderr.read() or "")[-2000:]
+        except Exception:
+            pass
+    finally:
+        timer.cancel()
+
+    if timed_out["flag"]:
+        return {"ok": False, "summary": None, "calls": calls,
+                "stdout": ((done_msg or {}).get("stdout") or "")[-4000:],
+                "stderr": (stderr_tail + "\n程序超时")[-4000:],
                 "elapsed_sec": round(time.time() - started, 3),
                 "error": "TIMEOUT", "workdir": workdir}
-
-    calls = []
-    calls_path = os.path.join(workdir, "calls.json")
-    if os.path.isfile(calls_path):
-        try:
-            with open(calls_path, "r", encoding="utf-8") as fh:
-                calls = json.load(fh)
-        except Exception:
-            calls = []
+    stdout = (done_msg or {}).get("stdout") or ""
+    stderr = ((done_msg or {}).get("stderr") or "") + stderr_tail
     summary = extract_summary(stdout)
-    ok = returncode == 0 and summary is not None
+    ok = bool(done_msg and done_msg.get("ok")) and summary is not None
+    if ok:
+        error = None
+    elif not (done_msg and done_msg.get("ok")):
+        error = "PROGRAM_FAILED"
+    else:
+        error = "NO_SUMMARY"
     return {
         "ok": ok,
         "summary": summary,
         "calls": calls,
         "stdout": stdout[-8000:],
         "stderr": stderr[-4000:],
-        "returncode": int(returncode),
+        "returncode": 0 if ok else 1,
         "elapsed_sec": round(time.time() - started, 3),
-        "error": None if ok else ("PROGRAM_FAILED" if returncode else "NO_SUMMARY"),
+        "error": error,
         "workdir": workdir,
     }
 
@@ -306,7 +509,8 @@ def _stream(provider, messages, options=None, tools=None):
 
 
 def run_ptc(provider, task_prompt, system_prompt=None, options=None,
-            max_repairs=1, timeout=900, summary_validator=None):
+            max_repairs=1, timeout=900, summary_validator=None,
+            tool_names=None, tool_executor=None):
     """跑一轮 PTC：生成程序 → 执行 → 把摘要交给模型写最终回答。
 
     返回：
@@ -315,7 +519,9 @@ def run_ptc(provider, task_prompt, system_prompt=None, options=None,
       * `tool_calls`：程序里实际调用工具的轨迹；
       * `summary` / `final` / `code` / `program`。
     """
-    system_prompt = system_prompt or PTC_SYSTEM
+    if system_prompt is None:
+        system_prompt = (ptc_system_prompt(tool_names) if tool_names
+                         else PTC_SYSTEM)
     base = [{"role": "system", "content": system_prompt},
             {"role": "user", "content": task_prompt}]
     messages = list(base)
@@ -340,7 +546,8 @@ def run_ptc(provider, task_prompt, system_prompt=None, options=None,
                          {"role": "user", "content":
                           "没有找到 ```python 代码块。请只输出一个 ```python 代码块。"}]
             continue
-        program = run_program(code, timeout=timeout)
+        program = run_program(code, timeout=timeout,
+                              tool_executor=tool_executor)
         if program.get("ok") and summary_validator is not None:
             try:
                 valid = bool(summary_validator(program.get("summary")))
@@ -351,9 +558,9 @@ def run_ptc(provider, task_prompt, system_prompt=None, options=None,
                 program["ok"] = False
                 program["error"] = "SUMMARY_INVALID"
                 program["stderr"] = (
-                    "程序输出的汇总不合格：没有按 compact_report 的字段输出，"
-                    "或包含了完整报告/候选/明细。请只 print compact_report(report) "
-                    "的字段（批量时把每类的 compact_report 放进 rows）。")
+                    "程序输出的汇总不合格：不是合法 JSON 摘要，或摘要过大/"
+                    "包含完整报告与明细。请只 print 必要摘要（如 compact_report "
+                    "的字段）；批量时把每类摘要放进 rows。")
         if program.get("ok"):
             break
         messages += [

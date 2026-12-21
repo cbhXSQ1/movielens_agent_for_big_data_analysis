@@ -8,6 +8,7 @@ import { type PropType } from 'vue'
 import type { ChatMessage } from '@/stores/chat'
 import type { ArtifactRef, NodeId } from '@/api/types'
 import ChatMarkdown from './ChatMarkdown.vue'
+import PtcResultCard from './PtcResultCard.vue'
 
 const props = defineProps({
   messages: {
@@ -71,6 +72,8 @@ function artifactsOf(nodeId: NodeId): ArtifactRef[] {
           >▍</span
         >
       </div>
+
+      <PtcResultCard v-if="msg.role === 'assistant' && msg.ptc" :ptc="msg.ptc" />
 
       <p
         v-if="msg.warning && !msg.warningSpans?.length"

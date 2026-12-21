@@ -173,6 +173,47 @@ export interface LlmInfo {
   note?: string
 }
 
+// ---------------------------------------------------------------------------
+// 迭代四 PTC（写程序调用工具）：响应顶层 `ptc` 与历史消息里的 `ptc`
+// ---------------------------------------------------------------------------
+
+/** PTC 子进程里的一次工具调用记录。 */
+export interface PtcToolCall {
+  name: string
+  args?: unknown
+  ok?: boolean
+  elapsed_sec?: number | null
+  result_bytes?: number | null
+  [key: string]: unknown
+}
+
+export interface PtcUsage {
+  prompt_tokens?: number | null
+  completion_tokens?: number | null
+  total_tokens?: number | null
+  [key: string]: unknown
+}
+
+export interface PtcTraceEntry {
+  phase?: string
+  attempt?: number
+  usage?: PtcUsage | null
+  chars?: number
+  [key: string]: unknown
+}
+
+/** PTC 回合详情：生成的程序、回传模型的摘要、工具调用与用量。字段均为可选。 */
+export interface PtcInfo {
+  code?: string
+  summary?: unknown
+  tool_calls?: PtcToolCall[]
+  usage?: PtcUsage | null
+  model_requests?: number | null
+  repairs?: number | null
+  trace?: PtcTraceEntry[]
+  [key: string]: unknown
+}
+
 /** 回答中没有工具结果出处的数字：`start`/`end` 是 `final` 中的字符下标。 */
 export interface GuardSpan {
   number: string
@@ -200,6 +241,8 @@ export interface RoundEnvelope extends BaseEnvelope {
   artifacts?: ArtifactRef[]
   offline?: OfflineInfo
   llm?: LlmInfo
+  /** 迭代四加性字段：PTC 模式回合的程序 / 摘要 / 工具调用详情。 */
+  ptc?: PtcInfo
 }
 
 export interface ContextResponse extends BaseEnvelope {
@@ -520,6 +563,8 @@ export interface MessageHistoryItem {
   content: string
   created_at: number
   seq: number
+  /** 迭代四加性字段：助手回合的 PTC 详情（旧消息 / 非 PTC 消息缺席）。 */
+  ptc?: PtcInfo | null
 }
 
 export interface MessagesResponse extends BaseEnvelope {

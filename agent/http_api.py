@@ -750,10 +750,20 @@ class Handler(BaseHTTPRequestHandler):
             runtime, err = self._runtime_or_error()
             if err is not None:
                 return self._send(200, err)
-            if runtime.get_conversation(cid) is None:
+            conv = runtime.get_conversation(cid)
+            if conv is None:
                 return self._send(200, _error_envelope(
                     "CONVERSATION_NOT_FOUND", "对话不存在：%s" % cid))
-            messages = [message_view(n) for n in runtime.store.nodes_of(cid)]
+            ptc_map = (conv.get("context") or {}).get("ptc_by_node")
+            if not isinstance(ptc_map, dict):
+                ptc_map = {}
+            messages = []
+            for node in runtime.store.nodes_of(cid):
+                view = message_view(node)
+                info = ptc_map.get(str(node.get("id"))) if view else None
+                if isinstance(info, dict) and info:
+                    view["ptc"] = info
+                messages.append(view)
             return self._send(200, {"ok": True, "conversation_id": cid,
                                     "messages": messages})
 
