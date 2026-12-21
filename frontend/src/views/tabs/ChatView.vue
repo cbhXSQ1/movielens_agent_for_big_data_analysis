@@ -87,7 +87,9 @@ watch(reasoning, (value) => {
 })
 
 const hasConversation = computed(() => currentId.value !== null)
-const llmUnconfigured = computed(() => mode.value === 'llm' && !settings.hasOverride)
+const llmUnconfigured = computed(
+  () => (mode.value === 'llm' || mode.value === 'ptc') && !settings.hasOverride,
+)
 const showHero = computed(() => visibleMessages.value.length === 0)
 const canSend = computed(() => text.value.trim().length > 0 && !chat.sending)
 const errorText = computed(() => {
@@ -131,9 +133,10 @@ async function ensureConversation(): Promise<string | null> {
   return conv?.conversation_id ?? null
 }
 
-async function sendLlm(): Promise<void> {
+async function sendModel(): Promise<void> {
   const content = text.value.trim()
   if (!content) return
+  const activeMode: AgentMode = mode.value === 'ptc' ? 'ptc' : 'llm'
   submitError.value = null
   try {
     const cid = await ensureConversation()
@@ -143,7 +146,7 @@ async function sendLlm(): Promise<void> {
     }
     text.value = ''
     conversations.autoTitleFrom(content)
-    await chat.send(cid, 'llm', {
+    await chat.send(cid, activeMode, {
       text: content,
       ...(reasoningEffort.value
         ? { reasoning_effort: reasoningEffort.value }
@@ -180,7 +183,9 @@ async function sendOffline(payload: {
 }
 
 function onEnter(): void {
-  if (mode.value === 'llm' && canSend.value) void sendLlm()
+  if ((mode.value === 'llm' || mode.value === 'ptc') && canSend.value) {
+    void sendModel()
+  }
 }
 
 function onResultNavigate(tab: string): void {
@@ -277,16 +282,27 @@ function onInputGrow(event: Event): void {
             </svg>
             手动（自己选工具）
           </button>
+          <button
+            type="button"
+            :class="{ active: mode === 'ptc' }"
+            data-testid="chat-mode-ptc"
+            @click="selectMode('ptc')"
+          >
+            <svg class="mini" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m8 6-6 6 6 6M16 6l6 6-6 6M14 4l-4 16" />
+            </svg>
+            PTC（写程序调用）
+          </button>
         </div>
         <div class="think-wrap" data-testid="chat-reasoning">
           <button
             type="button"
             class="think-pill"
-            :class="{ dimmed: mode !== 'llm' }"
+            :class="{ dimmed: mode === 'offline' }"
             :aria-expanded="thinkPopOpen"
             aria-haspopup="listbox"
             data-testid="chat-reasoning-pill"
-            @click="mode === 'llm' && (thinkPopOpen = !thinkPopOpen)"
+            @click="mode !== 'offline' && (thinkPopOpen = !thinkPopOpen)"
           >
             <span class="lv-bars" aria-hidden="true"><i></i><i></i><i></i></span>
             思考档位 <b>{{ REASONING_LABEL[reasoning] }}</b>
@@ -353,12 +369,14 @@ function onInputGrow(event: Event): void {
       </div>
 
       <div class="composer" data-testid="chat-composer">
-        <div v-if="mode === 'llm'" class="llm-composer">
+        <div v-if="mode !== 'offline'" class="llm-composer">
           <textarea
             id="chatInput"
             v-model="text"
             rows="1"
-            placeholder="对 Agent 说点什么…（Ctrl + Enter 发送）"
+            :placeholder="mode === 'ptc'
+              ? '用 PTC 模式说点什么…（模型写程序调用降维/聚类工具，Ctrl + Enter 发送）'
+              : '对 Agent 说点什么…（Ctrl + Enter 发送）'"
             data-testid="chat-input"
             @keydown.enter.ctrl.exact.prevent="onEnter"
             @keydown.enter.meta.exact.prevent="onEnter"
@@ -372,14 +390,14 @@ function onInputGrow(event: Event): void {
           @submit="sendOffline"
         />
         <button
-          v-if="mode === 'llm'"
+          v-if="mode !== 'offline'"
           type="button"
           class="send"
           :disabled="!canSend"
           :data-loading="chat.sending"
           aria-label="发送"
           data-testid="chat-send"
-          @click="sendLlm"
+          @click="sendModel"
         >
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M12 19V5" />
@@ -390,6 +408,9 @@ function onInputGrow(event: Event): void {
 
       <p v-if="llmUnconfigured" class="hint" data-testid="chat-llm-unconfigured">
         没配置模型供应商时，选“自动”会用后端默认配置；后端也没配就会返回错误。连接信息可在「设置」里填。
+      </p>
+      <p v-if="mode === 'ptc'" class="hint" data-testid="chat-ptc-hint">
+        PTC：模型生成 Python 程序，在受限子进程里循环调用降维 / 聚类单类工具，只把摘要回传模型；目前适配迭代四的两个工具。
       </p>
       <p v-if="!hasConversation" class="hint" data-testid="chat-no-conversation">
         发送时将自动新建对话 · Ctrl + Enter 发送

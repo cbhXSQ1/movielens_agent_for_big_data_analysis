@@ -107,7 +107,7 @@ export interface BranchResponse extends BaseEnvelope {
 // §3.3 发消息 / §3.4 上下文
 // ---------------------------------------------------------------------------
 
-export type AgentMode = 'offline' | 'llm'
+export type AgentMode = 'offline' | 'llm' | 'ptc'
 
 /** §3.3 思考档位：仅 `llm` 模式透传为模型请求体顶层 `reasoning_effort`。 */
 export type ReasoningEffort = 'low' | 'medium' | 'high'
@@ -150,7 +150,16 @@ export interface LlmSendRequest {
   reasoning_effort?: ReasoningEffort
 }
 
-export type SendMessageRequest = OfflineSendRequest | LlmSendRequest
+/** 迭代四 PTC 模式：模型生成程序、程序调用工具、只回摘要；请求形状同 llm。 */
+export interface PtcSendRequest {
+  mode: 'ptc'
+  text: string
+  context?: ContextPatch
+  llm?: LlmConfigOverride
+  reasoning_effort?: ReasoningEffort
+}
+
+export type SendMessageRequest = OfflineSendRequest | LlmSendRequest | PtcSendRequest
 
 export interface OfflineInfo {
   tool: string

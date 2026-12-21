@@ -22,6 +22,7 @@ import type {
   NodeId,
   NodeResponse,
   OfflineSendRequest,
+  PtcSendRequest,
   ReasoningEffort,
   RoundEnvelope,
   SendMessageRequest,
@@ -157,6 +158,25 @@ export function sendLlm(
   return sendMessage(conversationId, request, options)
 }
 
+/** 迭代四 PTC 模式：模型生成程序、程序调用单类工具、只回摘要。 */
+export function sendPtc(
+  conversationId: string,
+  text: string,
+  options: SendOptions = {},
+  reasoningEffort?: ReasoningEffort,
+): Promise<RoundEnvelope> {
+  const request: PtcSendRequest = {
+    mode: 'ptc',
+    text,
+    ...(reasoningEffort ? { reasoning_effort: reasoningEffort } : {}),
+  }
+  // PTC 要等模型写程序、子进程跑完、再写结论，默认放宽到 10 分钟。
+  return sendMessage(conversationId, request, {
+    ...options,
+    timeoutMs: options.timeoutMs ?? 600_000,
+  })
+}
+
 /** 发一条消息并指定模式（视图层模式切换用）。 */
 export function sendByMode(
   conversationId: string,
@@ -178,7 +198,10 @@ export function sendByMode(
     return sendOffline(conversationId, payload.tool, payload.params, options)
   }
   if (!payload.text) {
-    return Promise.reject(new Error('llm 模式必须提供文本 text'))
+    return Promise.reject(new Error(`${mode} 模式必须提供文本 text`))
+  }
+  if (mode === 'ptc') {
+    return sendPtc(conversationId, payload.text, options, payload.reasoning_effort)
   }
   return sendLlm(conversationId, payload.text, options, payload.reasoning_effort)
 }

@@ -79,4 +79,23 @@ describe('§3.3 发消息 · 思考档位透传', () => {
 
     expect(bodyOf(fetchMock)).not.toHaveProperty('reasoning_effort')
   })
+
+  it('ptc 模式发 mode=ptc、text 与 reasoning_effort', async () => {
+    const fetchMock = stubFetch()
+    await sendByMode('c1', 'ptc', { text: 'hi', reasoning_effort: 'low' })
+
+    const body = bodyOf(fetchMock)
+    expect(body.mode).toBe('ptc')
+    expect(body.text).toBe('hi')
+    expect(body.reasoning_effort).toBe('low')
+  })
+
+  it('ptc 模式缺省不发 reasoning_effort', async () => {
+    const fetchMock = stubFetch()
+    await sendByMode('c1', 'ptc', { text: 'hi' })
+
+    const body = bodyOf(fetchMock)
+    expect(body.mode).toBe('ptc')
+    expect(body).not.toHaveProperty('reasoning_effort')
+  })
 })

@@ -192,6 +192,42 @@ def extract_summary(stdout):
     return best
 
 
+def valid_summary(summary):
+    """校验 PTC 回传的是 compact_report 摘要，而不是完整报告。"""
+    if isinstance(summary, dict) and summary.get("error"):
+        return True
+    if isinstance(summary, dict) and isinstance(summary.get("rows"), list):
+        rows = summary["rows"]
+    elif isinstance(summary, dict):
+        rows = [summary]
+    elif isinstance(summary, list):
+        rows = summary
+    else:
+        return False
+    if not rows:
+        return False
+    for row in rows:
+        if not isinstance(row, dict):
+            return False
+        if row.get("error"):
+            continue
+        if not row.get("genre"):
+            return False
+        if "selected_dim" in row or "test_retention" in row:
+            if "selected_dim" not in row or "test_retention" not in row:
+                return False
+            if "candidates" in row or "params" in row:
+                return False
+        elif "selected_k" in row or "test_silhouette" in row:
+            if "selected_k" not in row or "test_silhouette" not in row:
+                return False
+            if "preferences" in row or "candidates" in row:
+                return False
+        else:
+            return False
+    return True
+
+
 def run_program(code, timeout=900, workdir=None):
     """在子进程里执行 PTC 程序，返回 {ok, summary, calls, stdout, stderr, ...}。"""
     if not (code or "").strip():

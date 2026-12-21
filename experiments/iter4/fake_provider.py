@@ -34,7 +34,7 @@ def _ptc_code(task):
     tool = meta["tool"]
     genres = meta["genres"]
     if "reduce" in task:
-        pick = '''        rows.append({
+        pick = '''    rows.append({
             "genre": genre,
             "counts": report.get("counts"),
             "selected_dim": report.get("selected_dim"),
@@ -49,7 +49,7 @@ def _ptc_code(task):
         })
 '''
     else:
-        pick = '''        rows.append({
+        pick = '''    rows.append({
             "genre": genre,
             "counts": report.get("counts"),
             "selected_k": report.get("selected_k"),

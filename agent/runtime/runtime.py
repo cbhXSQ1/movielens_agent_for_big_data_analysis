@@ -452,7 +452,7 @@ class Runtime(object):
         标准模式由模型直接发工具调用，PTC 模式由模型生成程序，程序通过
         `agent.runtime.ptc.run_ptc` 的受限执行器调用同一批工具。
         """
-        from .ptc import run_ptc
+        from .ptc import run_ptc, valid_summary
 
         publish = self._publisher(conversation_id, on_event)
         conv = self.store.get_conversation(conversation_id)
@@ -471,7 +471,8 @@ class Runtime(object):
         user_node, assistant_node = self._open_turn_nodes(
             conversation_id, conv, user_message, publish, thread_id=thread_id)
         try:
-            result = run_ptc(active_provider, user_message, options=options)
+            result = run_ptc(active_provider, user_message, options=options,
+                             summary_validator=valid_summary)
         except Exception as exc:                       # 传输/执行异常如实收尾
             return self._finalize_turn(conversation_id, self._finish_error(
                 conversation_id, assistant_node, {

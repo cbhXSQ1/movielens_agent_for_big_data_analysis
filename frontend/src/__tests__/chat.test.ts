@@ -72,6 +72,11 @@ describe('FD.1 输入区 + 模式切换', () => {
     await wrapper.find('[data-testid="chat-mode-llm"]').trigger('click')
     await nextTick()
     expect(wrapper.find('[data-testid="chat-input"]').exists()).toBe(true)
+
+    await wrapper.find('[data-testid="chat-mode-ptc"]').trigger('click')
+    await nextTick()
+    expect(wrapper.find('[data-testid="chat-input"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="chat-ptc-hint"]').exists()).toBe(true)
   })
 
   it('模式按钮与空消息提示使用白话标签', () => {
