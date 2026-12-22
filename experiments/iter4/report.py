@@ -673,6 +673,40 @@ def _md(records, issues, aggs, groups=None):
                  "PTC 是一种上下文管理手段：把确定性的循环与聚合交给程序，把模型留在“定目标、看摘要、做判断”的位置；"
                  "同时要求 Harness 提供受限执行环境、工具白名单、超时与结果校验。")
     lines.append("")
+    lines.append("## 附加探索：DeepSeek Harness 的标准模式与 PTC 模式")
+    lines.append("在 DeepSeek Harness（DSH）桌面端开启“设置 > 通用设置 > 显示代码工作视图”后，"
+                 "用同一工作区、同一模型（界面显示 1214 DeepSeek-V4.1-Flash）分别以标准模式与 PTC 模式运行同一汇总任务。"
+                 "`types/` 下有 10 个聚类评估 JSON（派生自真实工具报告）；Prompt 要求生成每类一行的 Markdown 表"
+                 "（选定 K、验证/测试轮廓系数、平均平方簇心距离、需核查人数、抽查人数、最差用户及轮廓系数），"
+                 "写入 `result.md` 并给出不超过 200 字的总体结论。两次运行前保持 `types/` 不变并移走上一次的 `result.md`。")
+    lines.append("")
+    lines.append("| 指标 | 标准模式 | PTC 模式 |")
+    lines.append("|---|---:|---:|")
+    lines.append("| 界面显示完成用时 | 3 分 23 秒 | 50 秒 |")
+    lines.append("| 轮数 / 步数 | 1 / 20 | 1 / 13 |")
+    lines.append("| Token（界面底部显示） | 907K | 541K |")
+    lines.append("| 缓存命中率 | 95% | 91% |")
+    lines.append("| `result.md` 十类数值 | 全部一致 | 全部一致 |")
+    lines.append("")
+    lines.append("- 标准模式轨迹中，模型需要多轮直接工具调用（文件枚举、命令、读取、写入、present 等），"
+                 "每次工具结果回灌到下一轮上下文；累计 20 步、3 分 23 秒、界面显示 907K tok。")
+    lines.append("- PTC 模式轨迹以 `run_code` 为主，文件读取、字段校验、汇总写入大多在程序内部通过子工具完成，"
+                 "回到模型的只是程序提取/生成后的紧凑结果；只需 13 步、50 秒、界面显示 541K tok。")
+    lines.append("- 本次附加任务上 PTC 模式界面显示 Token 约少 40%、用时约少 75%，与主实验“批量汇总任务 PTC 更省”方向一致；"
+                 "但 DSH 的 PTC 仍需多次 `run_code` 探查、校对与回读验证，并非零程序生成开销。"
+                 "附加探索的任务规模、工具集与 Token 统计口径（界面按 K 显示）均与主实验不同，"
+                 "绝对数字仅用于这两次 DSH 运行内部对比，不纳入主实验 8 组中位数统计。")
+    lines.append("")
+    lines.append("![DSH 标准模式完成结果](fig_dsh_standard_result.jpg)")
+    lines.append("")
+    lines.append("![DSH 标准模式执行轨迹](fig_dsh_standard_trace.jpg)")
+    lines.append("")
+    lines.append("![DSH PTC 模式轨迹起始：run_code 与程序内子工具](fig_dsh_ptc_code.jpg)")
+    lines.append("")
+    lines.append("![DSH PTC 模式执行轨迹](fig_dsh_ptc_trace.jpg)")
+    lines.append("")
+    lines.append("![DSH PTC 模式完成结果](fig_dsh_ptc_result.jpg)")
+    lines.append("")
     lines.append("## 一致性核对与局限")
     if issues:
         lines.append("发现问题 %d 条：" % len(issues))
@@ -683,7 +717,8 @@ def _md(records, issues, aggs, groups=None):
                      "PTC 摘要与重算的完整报告逐字段一致；标准模式最终回答中的十类表格与 PTC 摘要逐项核对一致。")
     lines.append("- 本次 PTC 程序使用 Python 而不是课程示例里的 TypeScript，原因是本仓库的 Harness 与工具都是 Python；"
                  "机制相同（模型生成程序、程序组织多次工具调用、只回传摘要），但绝对 Token 数不能与 DeepSeek Harness 直接对比。")
-    lines.append("- DeepSeek Harness 的轨迹截图属于可选附加探索，本次未做；结论仅基于本仓库 Harness 的 8 组实验。")
+    lines.append("- DeepSeek Harness 的附加探索仅用于观察两模式轨迹差异；其任务规模、工具集与 Token 统计口径"
+                 "（界面按 K 显示）与主实验不同，不纳入主实验 8 组中位数统计，绝对数字不能直接比较。")
     lines.append("- 重跑过程中 PTC 模式偶发模型生成程序摘要字段/语法不合格的失败尝试（已留存于 `experiments/iter4/failed/`，"
                  "不计入中位数）；有效试验为每组 3 次（聚类专项 PTC 9 次）。")
     lines.append("- 模型单次生成长度有波动；报告用多轮中位数并给出范围，批量任务结论稳定，专项任务差值较小，适合看趋势。")
@@ -700,6 +735,8 @@ def _md(records, issues, aggs, groups=None):
     lines.append("")
     lines.append("模型配置写在 `config/llm.providers.json`（已 gitignore，不入库）；"
                  "单类工具可用 `python -m hadoop.iter4.runner prepare|reduce Action|cluster Action` 单独运行。")
+    lines.append("DeepSeek Harness 附加探索的工作区副本与 Prompt 见 `var/iter4/dsh_workspace/`（本地产物，不随仓库提交），"
+                 "截图保存为 `docs/iter4/fig_dsh_*.png`；开启“显示代码工作视图”后以标准/PTC 模式运行同一 Prompt 即可复现。")
     lines.append("")
     lines.append("## 提示词")
     for task in prompts.TASK_ORDER:
@@ -965,6 +1002,8 @@ def _tex(records, issues, aggs, groups):
 批量任务的 PTC 节省最明显（降维 __RB_SENT__，聚类 __CB_SENT__）；专项任务取决于
 单份报告的大小，降维专项 __RS_SENT__，聚类专项 __CS_SENT__。__EXTRA_ABS__PTC 的收益来自
 “中间结果不进模型上下文”，而不是工具执行本身更快。
+附加探索中，我们在 DeepSeek Harness 中用标准模式与 PTC 模式运行了同一汇总任务，
+两者结果一致，PTC 模式的步数与界面显示 Token 更少（见“附加探索”一节）。
 \end{abstract}
 
 \section{实验目的}
@@ -1110,6 +1149,85 @@ Harness 不只是“把模型接到工具上”的胶水，它决定了模型\te
 “定目标、看摘要、做判断”的位置。它要求 Harness 提供受限执行环境、工具白名单、
 超时与结果校验，否则程序本身就是新的风险入口。
 
+\section{附加探索：DeepSeek Harness 的标准模式与 PTC 模式}
+为直观观察两种模式的执行轨迹，我们在 DeepSeek Harness（DSH）桌面端补充了一个
+小规模汇总任务。先按题目提示在“设置 > 通用设置”中开启“显示代码工作视图”，
+使界面显示轨迹、本轮代码差异并开放完整的 Agent 预设；然后在同一工作区、同一模型
+（界面显示 1214 DeepSeek-V4.1-Flash）下，分别用“标准模式”和“PTC 模式”运行。
+工作区的 \texttt{types/} 目录下放 10 个聚类评估 JSON（派生自真实工具报告）；共用的
+任务 Prompt 要求读取十类报告，汇总每类的选定 K、验证/测试轮廓系数、平均平方簇心
+距离、需核查人数、抽查人数、最差抽查用户及其轮廓系数，写入 \texttt{result.md} 并给出
+不超过 200 字的总体结论。两次运行都保持 \texttt{types/} 文件不变，并在第二次运行前
+移走第一次生成的 \texttt{result.md}，保证起始状态一致。
+
+\begin{table}[H]
+\centering
+\caption{DeepSeek Harness 附加探索：两种模式运行同一汇总任务的结果对比}
+\label{tab:dsh-compare}
+\small
+\begin{tabular}{lrr}
+\toprule
+指标 & 标准模式 & PTC 模式 \\
+\midrule
+界面显示完成用时 & 3 分 23 秒 & 50 秒 \\
+轮数 / 步数 & 1 / 20 & 1 / 13 \\
+Token（界面底部显示） & 907K & 541K \\
+缓存命中率 & 95\% & 91\% \\
+\texttt{result.md} 十类数值 & 全部一致 & 全部一致 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{结果与轨迹观察。} 两种模式都正确生成了 \texttt{result.md}，十类数值逐项
+核对完全一致（差异仅在措辞与链接格式）。由表~\ref{tab:dsh-compare} 与
+图~\ref{fig:dsh-standard-result}--\ref{fig:dsh-ptc-trace} 可见：
+（1）标准模式的轨迹中，模型需要多轮直接工具调用（文件枚举、命令、读取、写入、
+\texttt{present} 等），每次工具结果都回灌到下一轮上下文，累计 20 步、3 分 23 秒、
+界面显示 907K tok；
+（2）PTC 模式的轨迹以 \texttt{run\_code} 为主，文件读取、字段校验、汇总写入大多在
+程序内部通过子工具完成，回到模型的只是程序提取/生成后的紧凑结果，因此只需
+13 步、50 秒、界面显示 541K tok；
+（3）本次附加任务上 PTC 模式的界面显示 Token 约少 40\%、用时约少 75\%，与主实验
+“批量汇总任务 PTC 更省”的结论方向一致。但也应看到，DSH 的 PTC 仍需要多次
+\texttt{run\_code} 进行探查、校对与回读验证，并非“零程序生成开销”。附加探索的
+任务规模、工具集与 Token 统计口径（界面按 K 显示）均与主实验不同，表中绝对数字
+只用于这两次 DSH 运行的内部对比，不纳入主实验 8 组的中位数统计。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{fig_dsh_standard_result.jpg}
+\caption{DSH 标准模式：任务完成后生成的 result.md 与界面底部统计（用时 3 分 23 秒，1 轮 20 步，907K tok，缓存命中 95\%）}
+\label{fig:dsh-standard-result}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{fig_dsh_standard_trace.jpg}
+\caption{DSH 标准模式轨迹：模型直接多次调用检索、命令、读取、写入等工具，每一步结果回灌上下文}
+\label{fig:dsh-standard-trace}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{fig_dsh_ptc_code.jpg}
+\caption{DSH PTC 模式轨迹起始：run\_code 依次完成文件枚举、报告读取与字段校验（子工具在程序内调用）}
+\label{fig:dsh-ptc-code}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{fig_dsh_ptc_trace.jpg}
+\caption{DSH PTC 模式轨迹：程序内写文件、回读验证与 present，模型主要看到程序汇总结果}
+\label{fig:dsh-ptc-trace}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{fig_dsh_ptc_result.jpg}
+\caption{DSH PTC 模式：任务完成（用时 50 秒，1 轮 13 步，541K tok，缓存命中 91\%），result.md 与标准模式数值一致}
+\label{fig:dsh-ptc-result}
+\end{figure}
+
 \section{一致性核对与局限}
 __ISSUES__
 \par
@@ -1118,8 +1236,9 @@ Harness 与工具都是 Python；机制相同（模型生成程序、程序组�
 只回传摘要），但绝对 Token 数不能与 DeepSeek Harness 的结果直接对比。
 另外，模型单次生成长度仍有波动；本报告用多轮中位数并给出范围，批量任务的结论稳定，
 专项任务的差值较小，适合看趋势而不是精确到个位。
-DeepSeek Harness 的轨迹截图属于可选附加探索，本次未做；报告结论仅基于本仓库
-Harness 的 8 组实验，绝对 Token 数不与 DeepSeek Harness 直接对比。
+DeepSeek Harness 的附加探索（第 8 节）仅用于观察两种模式的轨迹差异：其任务规模、
+工具集与 Token 统计口径（界面按 K 显示）与主实验不同，不纳入主实验 8 组中位数统计，
+绝对数字不能直接比较。
 重跑过程中 PTC 模式偶发模型生成程序摘要字段/语法不合格的失败尝试（已留存于
 \texttt{experiments/iter4/failed/}，不计入中位数）；有效试验为每组 3 次（聚类专项 PTC 9 次）。
 
@@ -1132,6 +1251,10 @@ Harness 的 8 组实验，绝对 Token 数不与 DeepSeek Harness 直接对比�
 重跑与聚类专项补充的命令（\texttt{--repeat}、\texttt{--output} 等）见
 \texttt{docs/iter4/} 下的使用说明。
 模型配置写在 \texttt{config/llm.providers.json}（已 gitignore，不入库）。
+DeepSeek Harness 附加探索的工作区副本与 Prompt 见 \texttt{var/iter4/dsh\_workspace/}
+（本地运行产物，不随仓库提交），截图保存在 \texttt{docs/iter4/} 下的
+\texttt{fig\_dsh\_*.png}；开启“显示代码工作视图”后，用标准/PTC 模式分别运行同一
+Prompt 即可复现。
 单类工具也可以直接跑：
 \begin{verbatim}
 .venv\Scripts\python.exe -m hadoop.iter4.runner prepare

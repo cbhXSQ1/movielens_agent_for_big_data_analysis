@@ -89,6 +89,8 @@
 ## 关于 DeepSeek Harness
 
 课程示例的 PTC 是 TypeScript；本仓库的 Harness 与工具是 Python，所以 PTC 程序用
-Python，机制相同。DeepSeek Harness 只作为可选的附加探索：如果要把本仓库的工具
-接进去，需要额外的工具桥接；不接也不影响 8 组主实验。报告里的绝对 Token 数
-只在本仓库 Harness 内部可比，不能与 DeepSeek Harness 直接对比。
+Python，机制相同。DeepSeek Harness 作为选作附加探索：报告第 8 节记录了在 DSH 桌面端
+用标准模式与 PTC 模式运行同一聚类报告汇总任务（同一模型/Prompt/工作区）的轨迹对比，
+两种模式生成的 `result.md` 数值一致，标准模式 20 步/3 分 23 秒/907K tok，PTC 模式
+13 步/50 秒/541K tok（DSH 界面按 K 显示，不纳入主实验 8 组统计）。本仓库自定义工具
+未接入 DSH，绝对 Token 数只在本仓库 Harness 内部可比，不能与 DeepSeek Harness 直接对比。

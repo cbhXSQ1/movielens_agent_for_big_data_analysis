@@ -19,6 +19,8 @@
 批量任务的 PTC 节省最明显（降维 仍省 81.8\%，聚类 仍省 57.9\%）；专项任务取决于
 单份报告的大小，降维专项 仍省 59.4\%，聚类专项 反而高 66.1\%。多轮试验中无修复 4/9 次，总 Token 为 6,302--8,474（中位数 7,453；标准模式 3,977）；其中一次无修复仍达 8,474（首版 6,872 字符）。PTC 的收益来自
 “中间结果不进模型上下文”，而不是工具执行本身更快。
+附加探索中，我们在 DeepSeek Harness 中用标准模式与 PTC 模式运行了同一汇总任务，
+两者结果一致，PTC 模式的步数与界面显示 Token 更少（见“附加探索”一节）。
 \end{abstract}
 
 \section{实验目的}
@@ -192,6 +194,85 @@ Harness 不只是“把模型接到工具上”的胶水，它决定了模型\te
 “定目标、看摘要、做判断”的位置。它要求 Harness 提供受限执行环境、工具白名单、
 超时与结果校验，否则程序本身就是新的风险入口。
 
+\section{附加探索：DeepSeek Harness 的标准模式与 PTC 模式}
+为直观观察两种模式的执行轨迹，我们在 DeepSeek Harness（DSH）桌面端补充了一个
+小规模汇总任务。先按题目提示在“设置 > 通用设置”中开启“显示代码工作视图”，
+使界面显示轨迹、本轮代码差异并开放完整的 Agent 预设；然后在同一工作区、同一模型
+（界面显示 1214 DeepSeek-V4.1-Flash）下，分别用“标准模式”和“PTC 模式”运行。
+工作区的 \texttt{types/} 目录下放 10 个聚类评估 JSON（派生自真实工具报告）；共用的
+任务 Prompt 要求读取十类报告，汇总每类的选定 K、验证/测试轮廓系数、平均平方簇心
+距离、需核查人数、抽查人数、最差抽查用户及其轮廓系数，写入 \texttt{result.md} 并给出
+不超过 200 字的总体结论。两次运行都保持 \texttt{types/} 文件不变，并在第二次运行前
+移走第一次生成的 \texttt{result.md}，保证起始状态一致。
+
+\begin{table}[H]
+\centering
+\caption{DeepSeek Harness 附加探索：两种模式运行同一汇总任务的结果对比}
+\label{tab:dsh-compare}
+\small
+\begin{tabular}{lrr}
+\toprule
+指标 & 标准模式 & PTC 模式 \\
+\midrule
+界面显示完成用时 & 3 分 23 秒 & 50 秒 \\
+轮数 / 步数 & 1 / 20 & 1 / 13 \\
+Token（界面底部显示） & 907K & 541K \\
+缓存命中率 & 95\% & 91\% \\
+\texttt{result.md} 十类数值 & 全部一致 & 全部一致 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{结果与轨迹观察。} 两种模式都正确生成了 \texttt{result.md}，十类数值逐项
+核对完全一致（差异仅在措辞与链接格式）。由表~\ref{tab:dsh-compare} 与
+图~\ref{fig:dsh-standard-result}--\ref{fig:dsh-ptc-trace} 可见：
+（1）标准模式的轨迹中，模型需要多轮直接工具调用（文件枚举、命令、读取、写入、
+\texttt{present} 等），每次工具结果都回灌到下一轮上下文，累计 20 步、3 分 23 秒、
+界面显示 907K tok；
+（2）PTC 模式的轨迹以 \texttt{run\_code} 为主，文件读取、字段校验、汇总写入大多在
+程序内部通过子工具完成，回到模型的只是程序提取/生成后的紧凑结果，因此只需
+13 步、50 秒、界面显示 541K tok；
+（3）本次附加任务上 PTC 模式的界面显示 Token 约少 40\%、用时约少 75\%，与主实验
+“批量汇总任务 PTC 更省”的结论方向一致。但也应看到，DSH 的 PTC 仍需要多次
+\texttt{run\_code} 进行探查、校对与回读验证，并非“零程序生成开销”。附加探索的
+任务规模、工具集与 Token 统计口径（界面按 K 显示）均与主实验不同，表中绝对数字
+只用于这两次 DSH 运行的内部对比，不纳入主实验 8 组的中位数统计。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{fig_dsh_standard_result.jpg}
+\caption{DSH 标准模式：任务完成后生成的 result.md 与界面底部统计（用时 3 分 23 秒，1 轮 20 步，907K tok，缓存命中 95\%）}
+\label{fig:dsh-standard-result}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{fig_dsh_standard_trace.jpg}
+\caption{DSH 标准模式轨迹：模型直接多次调用检索、命令、读取、写入等工具，每一步结果回灌上下文}
+\label{fig:dsh-standard-trace}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{fig_dsh_ptc_code.jpg}
+\caption{DSH PTC 模式轨迹起始：run\_code 依次完成文件枚举、报告读取与字段校验（子工具在程序内调用）}
+\label{fig:dsh-ptc-code}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{fig_dsh_ptc_trace.jpg}
+\caption{DSH PTC 模式轨迹：程序内写文件、回读验证与 present，模型主要看到程序汇总结果}
+\label{fig:dsh-ptc-trace}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{fig_dsh_ptc_result.jpg}
+\caption{DSH PTC 模式：任务完成（用时 50 秒，1 轮 13 步，541K tok，缓存命中 91\%），result.md 与标准模式数值一致}
+\label{fig:dsh-ptc-result}
+\end{figure}
+
 \section{一致性核对与局限}
 一致性核对：按 8 组主记录逐项检查工具调用次数（专项 1 次、批量 10 次）、成功状态、PTC 摘要字段与重算完整报告的一致性；并核对标准模式最终回答中的十类表格与 PTC 摘要，未发现不一致。
 \par
@@ -200,8 +281,9 @@ Harness 与工具都是 Python；机制相同（模型生成程序、程序组�
 只回传摘要），但绝对 Token 数不能与 DeepSeek Harness 的结果直接对比。
 另外，模型单次生成长度仍有波动；本报告用多轮中位数并给出范围，批量任务的结论稳定，
 专项任务的差值较小，适合看趋势而不是精确到个位。
-DeepSeek Harness 的轨迹截图属于可选附加探索，本次未做；报告结论仅基于本仓库
-Harness 的 8 组实验，绝对 Token 数不与 DeepSeek Harness 直接对比。
+DeepSeek Harness 的附加探索（第 8 节）仅用于观察两种模式的轨迹差异：其任务规模、
+工具集与 Token 统计口径（界面按 K 显示）与主实验不同，不纳入主实验 8 组中位数统计，
+绝对数字不能直接比较。
 重跑过程中 PTC 模式偶发模型生成程序摘要字段/语法不合格的失败尝试（已留存于
 \texttt{experiments/iter4/failed/}，不计入中位数）；有效试验为每组 3 次（聚类专项 PTC 9 次）。
 
@@ -214,6 +296,10 @@ Harness 的 8 组实验，绝对 Token 数不与 DeepSeek Harness 直接对比�
 重跑与聚类专项补充的命令（\texttt{--repeat}、\texttt{--output} 等）见
 \texttt{docs/iter4/} 下的使用说明。
 模型配置写在 \texttt{config/llm.providers.json}（已 gitignore，不入库）。
+DeepSeek Harness 附加探索的工作区副本与 Prompt 见 \texttt{var/iter4/dsh\_workspace/}
+（本地运行产物，不随仓库提交），截图保存在 \texttt{docs/iter4/} 下的
+\texttt{fig\_dsh\_*.png}；开启“显示代码工作视图”后，用标准/PTC 模式分别运行同一
+Prompt 即可复现。
 单类工具也可以直接跑：
 \begin{verbatim}
 .venv\Scripts\python.exe -m hadoop.iter4.runner prepare
