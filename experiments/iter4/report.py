@@ -1127,10 +1127,10 @@ Harness 的 8 组实验，绝对 Token 数不与 DeepSeek Harness 直接对比�
 在仓库根执行：
 \begin{verbatim}
 .venv\Scripts\python.exe -m experiments.iter4.run
-.venv\Scripts\python.exe -m experiments.iter4.run --repeat 2 --output experiments/iter4/repeats
-.venv\Scripts\python.exe -m experiments.iter4.run --tasks cluster_single --modes ptc --repeat 6 --output experiments/iter4/extra
 .venv\Scripts\python.exe -m experiments.iter4.report
 \end{verbatim}
+重跑与聚类专项补充的命令（\texttt{--repeat}、\texttt{--output} 等）见
+\texttt{docs/iter4/} 下的使用说明。
 模型配置写在 \texttt{config/llm.providers.json}（已 gitignore，不入库）。
 单类工具也可以直接跑：
 \begin{verbatim}
@@ -1202,6 +1202,26 @@ __GENRE_TABLES__
             .replace("__GENRE_TABLES__", genre_tex)
             .replace("__ISSUES__", issue_text + ("\n\\begin{itemize}\n%s\n\\end{itemize}" % issue_items if issue_items else ""))
             .replace("__CODE__", code[:3000]))
+
+
+def _find_xelatex():
+    """找本机 XeLaTeX（PATH 或 MiKTeX 默认用户级安装目录）。"""
+    found = shutil.which("xelatex")
+    if found:
+        return found
+    candidates = [
+        os.path.expandvars(r"%LOCALAPPDATA%\Programs\MiKTeX\miktex\bin\x64\xelatex.exe"),
+        os.path.expandvars(r"%LOCALAPPDATA%\Programs\MiKTeX\miktex\bin\xelatex.exe"),
+        r"C:\Program Files\MiKTeX\miktex\bin\x64\xelatex.exe",
+        r"C:\Program Files\MiKTeX\miktex\bin\xelatex.exe",
+        r"C:\texlive\2026\bin\windows\xelatex.exe",
+        r"C:\texlive\2025\bin\windows\xelatex.exe",
+        r"C:\texlive\2024\bin\windows\xelatex.exe",
+    ]
+    for path in candidates:
+        if path and os.path.isfile(path):
+            return path
+    return None
 
 
 def _find_browser():
@@ -1289,7 +1309,7 @@ def compile_pdf(md_text, report_dir):
         except OSError:
             pass
     log = ""
-    xelatex = shutil.which("xelatex")
+    xelatex = _find_xelatex()
     if xelatex:
         ok = True
         for _ in range(2):

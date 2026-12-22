@@ -209,10 +209,10 @@ Harness 的 8 组实验，绝对 Token 数不与 DeepSeek Harness 直接对比�
 在仓库根执行：
 \begin{verbatim}
 .venv\Scripts\python.exe -m experiments.iter4.run
-.venv\Scripts\python.exe -m experiments.iter4.run --repeat 2 --output experiments/iter4/repeats
-.venv\Scripts\python.exe -m experiments.iter4.run --tasks cluster_single --modes ptc --repeat 6 --output experiments/iter4/extra
 .venv\Scripts\python.exe -m experiments.iter4.report
 \end{verbatim}
+重跑与聚类专项补充的命令（\texttt{--repeat}、\texttt{--output} 等）见
+\texttt{docs/iter4/} 下的使用说明。
 模型配置写在 \texttt{config/llm.providers.json}（已 gitignore，不入库）。
 单类工具也可以直接跑：
 \begin{verbatim}
