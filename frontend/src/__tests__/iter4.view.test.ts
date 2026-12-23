@@ -24,9 +24,28 @@ describe('Iter4View · 标准模式 vs PTC 对比页', () => {
     expect(wrapper.text()).toContain('输入对比')
     expect(wrapper.text()).toContain('41,218')
 
+    expect(wrapper.find('[data-testid="iter4-metric-elapsed"]').exists()).toBe(true)
     await wrapper.find('[data-testid="iter4-metric-elapsed"]').trigger('click')
     await nextTick()
     expect(wrapper.text()).toContain('耗时对比')
     expect(wrapper.text()).toContain('74.4s')
+  })
+
+  it('展示 DSH 附加探索对比表与截图放大弹层', async () => {
+    const wrapper = mount(Iter4View)
+    const dsh = wrapper.find('[data-testid="iter4-dsh"]')
+    expect(dsh.exists()).toBe(true)
+    expect(dsh.text()).toContain('907K')
+    expect(dsh.text()).toContain('541K')
+    expect(dsh.text()).toContain('3 分 23 秒')
+    expect(dsh.text()).toContain('50 秒')
+
+    await wrapper.find('[data-testid="dsh-shot-PTC"]').trigger('click')
+    await nextTick()
+    expect(wrapper.find('[data-testid="dsh-lightbox"]').exists()).toBe(true)
+
+    await wrapper.find('.dsh-lightbox__close').trigger('click')
+    await nextTick()
+    expect(wrapper.find('[data-testid="dsh-lightbox"]').exists()).toBe(false)
   })
 })

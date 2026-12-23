@@ -5,7 +5,7 @@
 //   - experiments/iter4/runs/reduce_batch__ptc.json（十类降维明细）
 //   - experiments/iter4/runs/cluster_batch__ptc.json（十类聚类明细）
 //   - docs/iter4/report.md 附录 C（聚类专项 PTC 9 次试验）与提示词
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import PtcResultCard from '@/components/chat/PtcResultCard.vue'
 import type { PtcInfo } from '@/api/types'
 
@@ -198,8 +198,39 @@ const SAMPLE_PTC: PtcInfo = {
   repairs: 1,
 }
 
+const DSH_ROWS = [
+  { metric: '界面显示完成用时', standard: '3 分 23 秒', ptc: '50 秒', note: '约少 75%' },
+  { metric: '轮数 / 步数', standard: '1 / 20', ptc: '1 / 13', note: '少 7 步' },
+  { metric: 'Token（界面底部显示）', standard: '907K', ptc: '541K', note: '约少 40%' },
+  { metric: '缓存命中率', standard: '95%', ptc: '91%', note: '' },
+  { metric: 'result.md 十类数值', standard: '全部一致', ptc: '全部一致', note: '无偏差' },
+]
+
+interface DshShot {
+  src: string
+  tag: string
+  title: string
+}
+
+const DSH_SHOTS: DshShot[] = [
+  { src: '/iter4/fig_dsh_standard_result.jpg', tag: '标准', title: '标准模式结果 · 3分23秒 / 20步 / 907K' },
+  { src: '/iter4/fig_dsh_standard_trace.jpg', tag: '标准', title: '标准模式轨迹 · 多轮直接调工具' },
+  { src: '/iter4/fig_dsh_ptc_code.jpg', tag: 'PTC', title: 'PTC 轨迹起始 · run_code 程序内调工具' },
+  { src: '/iter4/fig_dsh_ptc_trace.jpg', tag: 'PTC', title: 'PTC 执行轨迹 · 程序内写文件与校验' },
+  { src: '/iter4/fig_dsh_ptc_result.jpg', tag: 'PTC', title: 'PTC 模式结果 · 50秒 / 13步 / 541K' },
+  { src: '/iter4/fig_dsh_settings.jpg', tag: '设置', title: 'DSH 通用设置 · 开启显示代码工作视图' },
+]
+
 const activeMetric = ref<MetricKey>('total')
 const activeDetail = ref<DetailTab>('reduce')
+const lightboxShot = ref<DshShot | null>(null)
+
+function onLightboxKeydown(event: KeyboardEvent): void {
+  if (event.key === 'Escape' && lightboxShot.value) lightboxShot.value = null
+}
+
+onMounted(() => document.addEventListener('keydown', onLightboxKeydown))
+onBeforeUnmount(() => document.removeEventListener('keydown', onLightboxKeydown))
 
 const currentMetric = computed(
   () => METRICS.find((m) => m.key === activeMetric.value) ?? METRICS[0],
@@ -486,6 +517,79 @@ function fmtDelta(pct: number): string {
         <div class="sample__head">实测示例 · 降维批量（10 次调用 → 3 次请求 · 8,006 Token）</div>
         <PtcResultCard :ptc="SAMPLE_PTC" />
       </section>
+
+      <section class="glass block" data-testid="iter4-dsh">
+        <div class="block__head">
+          <h3>DSH 附加探索</h3>
+          <span class="block__note">DeepSeek Harness 桌面端 · 10 份聚类 JSON · 1214 DeepSeek-V4.1-Flash</span>
+        </div>
+
+        <div class="table-wrap">
+          <table class="iter4-table">
+            <thead>
+              <tr>
+                <th>指标</th>
+                <th class="num">标准模式</th>
+                <th class="num">PTC 模式</th>
+                <th class="num">差异</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="item in DSH_ROWS" :key="item.metric">
+                <td><b>{{ item.metric }}</b></td>
+                <td class="num muted">{{ item.standard }}</td>
+                <td class="num"><b>{{ item.ptc }}</b></td>
+                <td class="num">
+                  <span v-if="item.note === '无偏差'" class="ok-pill">{{ item.note }}</span>
+                  <span v-else-if="item.note" class="delta-pill">{{ item.note }}</span>
+                  <span v-else class="muted">—</span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p class="takeaway">
+          结论方向与主实验一致（批量汇总 PTC 更省、用时更短）；但工具集与按 K 统计口径不同，绝对值<b>仅作 DSH 内部对比</b>，不纳入主实验 8 组中位数。
+        </p>
+
+        <div class="dsh-grid">
+          <button
+            v-for="shot in DSH_SHOTS"
+            :key="shot.src"
+            type="button"
+            class="dsh-card"
+            :data-testid="`dsh-shot-${shot.tag}`"
+            @click="lightboxShot = shot"
+          >
+            <img :src="shot.src" :alt="shot.title" loading="lazy" />
+            <div class="dsh-card__meta">
+              <span class="dsh-tag" :class="`dsh-tag--${shot.tag === 'PTC' ? 'ptc' : shot.tag === '标准' ? 'std' : 'cfg'}`">
+                {{ shot.tag }}
+              </span>
+              <span class="dsh-card__title">{{ shot.title }}</span>
+            </div>
+          </button>
+        </div>
+      </section>
+    </div>
+
+    <div
+      v-if="lightboxShot"
+      class="dsh-lightbox"
+      role="dialog"
+      aria-modal="true"
+      :aria-label="lightboxShot.title"
+      data-testid="dsh-lightbox"
+      @click.self="lightboxShot = null"
+    >
+      <div class="dsh-lightbox__box">
+        <div class="dsh-lightbox__head">
+          <span>{{ lightboxShot.title }}</span>
+          <button type="button" class="dsh-lightbox__close" @click="lightboxShot = null">关闭</button>
+        </div>
+        <img :src="lightboxShot.src" :alt="lightboxShot.title" />
+      </div>
     </div>
   </div>
 </template>
@@ -777,8 +881,118 @@ function fmtDelta(pct: number): string {
   margin-bottom: 4px;
   padding-left: 4px;
 }
+.dsh-grid {
+  margin-top: 18px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.dsh-card {
+  border: 1px solid var(--border, rgba(15, 23, 42, 0.08));
+  border-radius: 14px;
+  padding: 0;
+  background: #fff;
+  overflow: hidden;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+.dsh-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.09);
+}
+.dsh-card img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  background: #f5f7fb;
+}
+.dsh-card__meta {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 10px;
+}
+.dsh-tag {
+  flex: 0 0 auto;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+}
+.dsh-tag--ptc {
+  background: rgba(10, 132, 255, 0.12);
+  color: #0071e3;
+}
+.dsh-tag--std {
+  background: rgba(15, 23, 42, 0.07);
+  color: #4a5060;
+}
+.dsh-tag--cfg {
+  background: rgba(31, 157, 104, 0.12);
+  color: #1f9d68;
+}
+.dsh-card__title {
+  font-size: 12px;
+  color: var(--text-2, #4a5060);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dsh-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  background: rgba(15, 23, 42, 0.56);
+  backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+.dsh-lightbox__box {
+  max-width: min(1120px, 94vw);
+  max-height: 90vh;
+  background: #fff;
+  border-radius: 18px;
+  overflow: hidden;
+  box-shadow: 0 24px 64px rgba(15, 23, 42, 0.35);
+  display: flex;
+  flex-direction: column;
+}
+.dsh-lightbox__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 16px;
+  border-bottom: 1px solid rgba(15, 23, 42, 0.08);
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #111318;
+}
+.dsh-lightbox__close {
+  border: 0;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.06);
+  color: #111318;
+  padding: 4px 12px;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.dsh-lightbox__box img {
+  display: block;
+  max-width: 100%;
+  max-height: calc(90vh - 50px);
+  object-fit: contain;
+  background: #0f172a;
+}
 @media (max-width: 900px) {
   .iter4__kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .dsh-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
